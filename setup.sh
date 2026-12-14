@@ -16,7 +16,12 @@ source versions.env
 PYTHON="${PYTHON:-python3}"
 PROTECTED="mujoco,mujoco-warp,warp-lang,torch,torchvision,numpy,triton"
 PIPFLAGS=()
-if [ "${OFFLINE:-0}" = 1 ]; then PIPFLAGS+=(--no-index --find-links "$ROOT/wheels"); else PIPFLAGS+=(--find-links "$ROOT/wheels"); fi
+if [ "${OFFLINE:-0}" = 1 ]; then
+  [ -d "$ROOT/wheels" ] || { echo "OFFLINE=1 but $ROOT/wheels does not exist (build it with scripts/build_wheel_cache.sh and copy it here)"; exit 1; }
+  PIPFLAGS+=(--no-index --find-links "$ROOT/wheels")
+elif [ -d "$ROOT/wheels" ]; then
+  PIPFLAGS+=(--find-links "$ROOT/wheels")   # use the local cache when present; otherwise plain PyPI
+fi
 
 echo "== [1/6] host python: $($PYTHON --version) ($(command -v $PYTHON))"
 HOST_STATE=$($PYTHON - <<'PY'
