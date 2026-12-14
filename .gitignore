@@ -9,3 +9,4 @@ __pycache__/
 logs/
 .pytest_cache/
 setup.log
+uploads/
