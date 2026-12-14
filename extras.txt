@@ -1,0 +1,8 @@
+# Our own extras, installed inside the venv only (never touch committee packages).
+onnx
+onnxruntime
+scipy
+pandas
+pyyaml
+pytest
+imageio[ffmpeg]

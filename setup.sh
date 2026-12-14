@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# One-command environment setup for a competition VM (or this laptop).
+#   ./setup.sh                      # auto: reuse host packages if present
+#   PYTHON=/path/to/python ./setup.sh   # pick the interpreter that has the committee's MuJoCo
+#   OFFLINE=1 ./setup.sh            # install only from ./wheels (no internet)
+# Never installs/upgrades/removes anything outside ./.venv.
+set -euo pipefail
+cd "$(dirname "$0")"
+ROOT="$PWD"
+source versions.env
+PYTHON="${PYTHON:-python3}"
+PROTECTED="mujoco,mujoco-warp,warp-lang,torch,torchvision,numpy,triton"
+PIPFLAGS=()
+if [ "${OFFLINE:-0}" = 1 ]; then PIPFLAGS+=(--no-index --find-links "$ROOT/wheels"); else PIPFLAGS+=(--find-links "$ROOT/wheels"); fi
+
+echo "== [1/6] host python: $($PYTHON --version) ($(command -v $PYTHON))"
+HOST_STATE=$($PYTHON - <<'PY'
+import importlib, json
+out = {}
+for m in ["mujoco", "mujoco_warp", "warp", "torch", "onnxruntime"]:
+    try:
+        mod = importlib.import_module(m)
+        out[m] = getattr(mod, "__version__", "?")
+    except Exception as e:
+        out[m] = None
+print(json.dumps(out))
+PY
+)
+echo "   host packages: $HOST_STATE"
+REUSE=$($PYTHON -c "import json,sys; d=json.loads(sys.argv[1]); print(int(all(d[k] for k in ['mujoco','mujoco_warp','warp','torch'])))" "$HOST_STATE")
+[ "$REUSE" = 1 ] && echo "   -> REUSE mode (host stack found, will not be modified)" || echo "   -> FRESH mode (host stack incomplete; will install pinned stack inside .venv)"
+
+echo "== [2/6] third_party repos (pinned)"
+mkdir -p third_party
+clone() { # name url commit
+  if [ ! -d "third_party/$1/.git" ]; then git clone -q "$2" "third_party/$1" || { echo "   clone $1 failed (offline?). Copy third_party/ from another VM."; return 1; }; fi
+  git -C "third_party/$1" fetch -q origin 2>/dev/null || true
+  git -C "third_party/$1" checkout -q "$3"
+  echo "   $1 @ $(git -C third_party/$1 rev-parse --short HEAD)"
+}
+clone unitree_rl_mjlab "$UNITREE_RL_MJLAB_URL" "$UNITREE_RL_MJLAB_COMMIT"
+clone unitree_mujoco "$UNITREE_MUJOCO_URL" "$UNITREE_MUJOCO_COMMIT" || true
+clone unitree_ros "$UNITREE_ROS_URL" "$UNITREE_ROS_COMMIT" || true
+
+echo "== [3/6] venv"
+[ -d .venv ] || $PYTHON -m venv --system-site-packages .venv
+source .venv/bin/activate
+pip install -q "${PIPFLAGS[@]}" packaging 2>/dev/null || true
+
+echo "== [4/6] install"
+REQ=third_party/unitree_rl_mjlab/requirements/runtime.txt
+if [ "$REUSE" = 1 ]; then
+  # snapshot protected versions
+  python - <<'PY' > .protected_before.txt
+from importlib import metadata
+for n in "mujoco mujoco-warp warp-lang torch torchvision numpy".split():
+    try: print(n, metadata.version(n))
+    except Exception: pass
+PY
+  python tools/missing_deps.py "$REQ" --skip "$PROTECTED" > .missing.txt || true
+  echo "   missing (non-protected) deps: $(wc -l < .missing.txt)"
+  [ -s .missing.txt ] && pip install "${PIPFLAGS[@]}" --no-deps -r .missing.txt
+  pip install "${PIPFLAGS[@]}" --no-deps -e third_party/unitree_rl_mjlab
+else
+  pip install "${PIPFLAGS[@]}" -e third_party/unitree_rl_mjlab
+fi
+pip install "${PIPFLAGS[@]}" -r extras.txt --constraint <(python - <<'PY'
+from importlib import metadata
+for n in "mujoco mujoco-warp warp-lang torch torchvision numpy".split():
+    try: print(f"{n}=={metadata.version(n)}")
+    except Exception: pass
+PY
+)
+
+echo "== [5/6] verify host stack unchanged"
+if [ "$REUSE" = 1 ]; then
+  python - <<'PY' > .protected_after.txt
+from importlib import metadata
+for n in "mujoco mujoco-warp warp-lang torch torchvision numpy".split():
+    try: print(n, metadata.version(n))
+    except Exception: pass
+PY
+  diff .protected_before.txt .protected_after.txt && echo "   protected packages unchanged"
+  # Also confirm they resolve to the HOST copy, not a venv copy
+  python - <<'PY'
+import mujoco, sys
+assert ".venv" not in mujoco.__file__, f"venv shadows host mujoco: {mujoco.__file__}"
+print("   mujoco from", mujoco.__file__)
+PY
+fi
+
+echo "== [6/6] lock + smoke"
+{ for r in unitree_rl_mjlab unitree_mujoco unitree_ros; do echo "# $r $(git -C third_party/$r rev-parse HEAD 2>/dev/null)"; done; pip freeze 2>/dev/null; } > requirements.lock
+source env.sh
+bash scripts/smoke_test.sh
+echo "SETUP OK"

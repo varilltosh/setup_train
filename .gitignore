@@ -1,0 +1,10 @@
+.venv/
+wheels/
+runs/
+third_party/
+motions/processed/
+*.mp4
+*.pyc
+__pycache__/
+logs/
+.pytest_cache/
