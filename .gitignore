@@ -8,3 +8,4 @@ motions/processed/
 __pycache__/
 logs/
 .pytest_cache/
+setup.log

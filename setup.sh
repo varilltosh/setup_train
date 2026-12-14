@@ -7,6 +7,11 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 ROOT="$PWD"
+# Show everything on screen AND keep a copy in setup.log
+exec > >(tee -a setup.log) 2>&1
+echo "##### setup.sh started $(date '+%F %T')"
+STEP_T0=$SECONDS
+tick() { echo "   [+$((SECONDS-STEP_T0))s total] $(date +%T)"; }
 source versions.env
 PYTHON="${PYTHON:-python3}"
 PROTECTED="mujoco,mujoco-warp,warp-lang,torch,torchvision,numpy,triton"
@@ -33,21 +38,23 @@ REUSE=$($PYTHON -c "import json,sys; d=json.loads(sys.argv[1]); print(int(all(d[
 echo "== [2/6] third_party repos (pinned)"
 mkdir -p third_party
 clone() { # name url commit
-  if [ ! -d "third_party/$1/.git" ]; then git clone -q "$2" "third_party/$1" || { echo "   clone $1 failed (offline?). Copy third_party/ from another VM."; return 1; }; fi
-  git -C "third_party/$1" fetch -q origin 2>/dev/null || true
+  if [ ! -d "third_party/$1/.git" ]; then echo "   cloning $1 (large: shows progress below)"; git clone --progress "$2" "third_party/$1" || { echo "   clone $1 failed (offline?). Copy third_party/ from another VM."; return 1; }; fi
+  git -C "third_party/$1" fetch origin 2>&1 | tail -2 || true
   git -C "third_party/$1" checkout -q "$3"
-  echo "   $1 @ $(git -C third_party/$1 rev-parse --short HEAD)"
+  echo "   $1 @ $(git -C third_party/$1 rev-parse --short HEAD)"; tick
 }
 clone unitree_rl_mjlab "$UNITREE_RL_MJLAB_URL" "$UNITREE_RL_MJLAB_COMMIT"
 clone unitree_mujoco "$UNITREE_MUJOCO_URL" "$UNITREE_MUJOCO_COMMIT" || true
 clone unitree_ros "$UNITREE_ROS_URL" "$UNITREE_ROS_COMMIT" || true
 
+tick
 echo "== [3/6] venv"
 [ -d .venv ] || $PYTHON -m venv --system-site-packages .venv
 source .venv/bin/activate
-pip install -q "${PIPFLAGS[@]}" packaging 2>/dev/null || true
+pip install "${PIPFLAGS[@]}" packaging || true
 
-echo "== [4/6] install"
+tick
+echo "== [4/6] install (pip output below)"
 REQ=third_party/unitree_rl_mjlab/requirements/runtime.txt
 if [ "$REUSE" = 1 ]; then
   # snapshot protected versions
@@ -93,4 +100,5 @@ echo "== [6/6] lock + smoke"
 { for r in unitree_rl_mjlab unitree_mujoco unitree_ros; do echo "# $r $(git -C third_party/$r rev-parse HEAD 2>/dev/null)"; done; pip freeze 2>/dev/null; } > requirements.lock
 source env.sh
 bash scripts/smoke_test.sh
-echo "SETUP OK"
+tick
+echo "SETUP OK  (full log: $ROOT/setup.log)"
