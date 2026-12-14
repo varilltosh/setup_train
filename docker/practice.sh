@@ -10,7 +10,8 @@ mkdir -p "$WORK/home"
 docker image inspect setup-train-vm:reuse >/dev/null 2>&1 || docker build -f docker/Dockerfile.vm --build-arg PREINSTALL=1 -t setup-train-vm:reuse docker/
 RESYNC=0; [ "${1:-}" = "--resync" ] && { RESYNC=1; shift; }
 CMD=("$@"); [ ${#CMD[@]} -eq 0 ] && CMD=(bash -l)
-docker run --rm -it --gpus all --user "$(id -u):$(id -g)" -e HOME=/work/home -e RESYNC=$RESYNC \
+TTY=(); [ -t 0 ] && TTY=(-it)
+docker run --rm "${TTY[@]}" --gpus all --user "$(id -u):$(id -g)" -e HOME=/work/home -e RESYNC=$RESYNC \
   -v "$SRC":/repo:ro -v "$WORK":/work -v "$SRC/motions/processed":/host_motions:ro -w /work \
   setup-train-vm:reuse bash -lc '
     set -e
