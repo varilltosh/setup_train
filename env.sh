@@ -7,3 +7,4 @@ export MUJOCO_GL="${MUJOCO_GL:-egl}"
 export PYOPENGL_PLATFORM="${PYOPENGL_PLATFORM:-$MUJOCO_GL}"
 export PYTHONPATH="$_ROOT:${PYTHONPATH:-}"
 export WANDB_MODE="${WANDB_MODE:-disabled}"
+export PYTEST_DISABLE_PLUGIN_AUTOLOAD=1   # keep foreign (ROS) pytest plugins out
