@@ -23,6 +23,7 @@ The separate project `website_train_cmd` (next to this repo) is a page that only
 Motion option `--ground:per_frame` puts the lowest foot on the floor in every frame. Use it when the report says FLOATING; it also removes real jumps.
 Long runs over SSH: `PYTHONUNBUFFERED=1 nohup ./train_stage1.sh ... > s1.log 2>&1 &` then `tail -f s1.log` (Ctrl-C only stops the view). Stop training: `pkill -INT -f stage_cli.py`.
 
+* **Training curves without a browser** (works over SSH): `./progress.sh` (newest run), `./progress.sh runs/<run> --watch 30`, `--png` saves `<run>/curves.png` to download. Prints a verdict: still improving / flat and enough / flat but falling.
 * `runs/LATEST_STAGE1.txt` / `LATEST_STAGE2.txt` hold the last result paths. Evaluate: `scripts/eval.sh <run folder> model_N.pt --episodes 200`.
 
 Deadlines (Bangkok): announce **Dec 15 10:00** · preliminary **Dec 16 12:00** · final **Dec 18 09:00**.
