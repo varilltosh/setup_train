@@ -1,0 +1,34 @@
+# Stage 2: fine-tune from stage 1 with wide DR + smoothness. Starting values from the brief; tune freely.
+training:
+  learning_rate: 3.0e-4
+  entropy_coef: 0.002
+  max_iterations: 8000
+  init_noise_std: 0.5
+observations:
+  history_length: 0
+  critic_dr_params: true
+  delay_steps: [0, 1]
+  noise: {enabled: true}
+action:
+  delay_steps: [0, 2]
+domain_randomization:
+  ramp_iterations: 500
+  friction:         {enabled: true, range: [0.3, 1.6]}
+  link_mass_scale:  {enabled: true, range: [0.85, 1.15]}
+  torso_payload_kg: {enabled: true, range: [-1.0, 3.0]}
+  wrist_mass_kg:    {enabled: true, range: [0.0, 0.7]}
+  torso_com_m:      {enabled: true, range: [-0.05, 0.05]}
+  kp_scale:         {enabled: true, range: [0.75, 1.25]}
+  kd_scale:         {enabled: true, range: [0.7, 1.3]}
+  effort_scale:     {enabled: true, range: [0.75, 1.1]}
+  encoder_bias_rad: {enabled: true, range: [-0.02, 0.02]}
+  joint_frictionloss: {enabled: true, range: [0.0, 0.4]}
+  joint_damping:    {enabled: true, range: [0.0, 0.1]}
+  joint_armature_scale: {enabled: true, range: [0.8, 1.25]}
+  push:             {enabled: true, interval_s: [3.0, 8.0], lin_vel: 1.0, ang_vel: 0.5}
+rewards:
+  action_rate_l2:   {weight: -0.3}
+  joint_acc_l2:     {weight: -2.5e-7}
+  joint_torques_l2: {weight: -1.0e-5}
+  action_acc_l2:    {weight: -0.05}
+  foot_slip:        {weight: -0.1}

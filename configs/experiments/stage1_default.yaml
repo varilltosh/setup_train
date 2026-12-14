@@ -1,0 +1,7 @@
+# Stage 1: default BeyondMimic setup until tracking converges.
+name: stage1_default
+stage: stage1
+motions: {files: [motions/processed/MOTION.npz]}   # <-- set me
+training:
+  num_envs: 4096
+  max_iterations: 30000

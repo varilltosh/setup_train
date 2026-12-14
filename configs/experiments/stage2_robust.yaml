@@ -1,0 +1,7 @@
+# Stage 2: fine-tune a Stage-1 run with wide DR + smoothness (see configs/presets/stage2.yaml).
+name: stage2_robust
+stage: stage2
+motions: {files: [motions/processed/MOTION.npz]}   # <-- set me (same motion as stage 1)
+training:
+  num_envs: 4096
+  resume_run: runs/stage1_default_MACHINE_TIMESTAMP   # <-- set me: stage-1 run dir (latest model_*.pt is used)

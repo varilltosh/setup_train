@@ -1,0 +1,7 @@
+# ~5 min smoke test: tiny. Point motions.files at any processed npz.
+name: smoke_test
+motions: {files: [motions/processed/lafan_dance1.npz]}
+training:
+  num_envs: 256
+  max_iterations: 60
+  save_interval: 20

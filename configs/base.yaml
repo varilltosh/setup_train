@@ -1,0 +1,120 @@
+# =====================================================================================
+# base.yaml — EVERY knob. Experiments override a subset (configs/experiments/*.yaml).
+# Merge order: base.yaml < presets/<stage>.yaml < experiment.yaml.  Unknown keys = ERROR.
+# Per-experiment files only need the keys they change.
+# =====================================================================================
+
+name: base                       # experiment name (run folder prefix). Set in each experiment.
+stage: stage1                    # stage1 | stage2 -> loads configs/presets/<stage>.yaml under your overrides
+task: Unitree-G1-23DOF-Tracking-No-State-Estimation   # registered mjlab task id (No-State-Estimation = actor has no root pos/lin-vel)
+gpu: 0                           # CUDA device index on this machine
+
+motions:
+  files: []                      # processed .npz from tools/load_motion.py. v1: exactly ONE file (specialist). >1 => error (generalist not implemented)
+  # loader options are applied by tools/load_motion.py (scripts/convert_motion.sh reads these):
+  loader:
+    cutoff_hz: 7.0               # Butterworth low-pass (0 = off)
+    pad_start_s: 1.0             # blend from default stance into frame 0
+    pad_end_s: 1.0               # hold last frame
+    fps: null                    # force input fps (null = file value / inference)
+    quat_order: auto             # auto | xyzw | wxyz
+
+training:
+  num_envs: 4096                 # parallel envs (laptop 8 GB: use <=1024)
+  max_iterations: 30000          # PPO iterations (this repo default 30001)
+  seed: 1
+  num_steps_per_env: 24          # rollout length
+  learning_rate: 1.0e-3          # initial lr (schedule below)
+  lr_schedule: adaptive          # adaptive (KL-based) | fixed
+  desired_kl: 0.01               # target KL for adaptive schedule
+  entropy_coef: 0.005
+  num_learning_epochs: 5         # PPO epochs
+  num_mini_batches: 4
+  gamma: 0.99
+  lam: 0.95                      # GAE lambda
+  clip_param: 0.2
+  max_grad_norm: 1.0
+  value_loss_coef: 1.0
+  init_noise_std: 1.0            # initial action std
+  actor_hidden: [512, 256, 128]
+  critic_hidden: [512, 256, 128]
+  activation: elu                # elu | relu | tanh | selu ...
+  save_interval: 500             # checkpoint every N iterations
+  init_checkpoint: null          # path to .pt to start FROM (fine-tune), e.g. stage-1 model
+  resume_run: null               # alternative: run dir (runs/xxx); uses its latest model_*.pt (stage 2)
+  video: false                   # periodic training videos (slow)
+
+timing:
+  physics_dt: 0.005              # seconds (task default 0.005; unitree_mujoco default 0.002)
+  decimation: 4                  # physics steps per policy step -> control dt = physics_dt*decimation (0.02 = 50 Hz)
+  episode_length_s: 10.0
+
+observations:
+  history_length: 0              # N-step actor proprio history (0 = none, 5 = last 5 frames)
+  future_frames: 1               # reference frames fed to actor; only 1 is supported by MotionCommand (else error)
+  actor_privileged: false        # true -> task with state estimation (root pos/lin vel in actor). Keep false for deployment w/o estimator
+  critic_dr_params: false        # critic additionally sees sampled randomization params (kp/kd/effort/mass/friction...)
+  delay_steps: [0, 0]            # observation delay range in POLICY steps (actor terms), e.g. [0, 1]
+  noise:
+    enabled: true                # actor observation corruption
+    anchor_ori: 0.05             # +/- uniform (also stands in for 'gravity' noise)
+    anchor_pos: 0.25             # only if actor_privileged
+    base_lin_vel: 0.5            # only if actor_privileged
+    base_ang_vel: 0.2
+    joint_pos: 0.01
+    joint_vel: 0.5
+
+rewards:                         # weight 0 => term disabled. std = exp-kernel width
+  motion_global_root_pos:   {weight: 0.5, std: 0.3}
+  motion_global_root_ori:   {weight: 0.5, std: 0.4}
+  motion_body_pos:          {weight: 1.0, std: 0.3}
+  motion_body_ori:          {weight: 1.0, std: 0.4}
+  motion_body_lin_vel:      {weight: 1.0, std: 1.0}
+  motion_body_ang_vel:      {weight: 1.0, std: 3.14}
+  action_rate_l2:           {weight: -0.1}
+  joint_limit:              {weight: -10.0}
+  self_collisions:          {weight: -10.0}
+  # extra smoothness terms (off by default; presets/stage2 turns them on):
+  joint_acc_l2:             {weight: 0.0}      # suggested -2.5e-7
+  joint_torques_l2:         {weight: 0.0}      # suggested -1e-5
+  action_acc_l2:            {weight: 0.0}      # action 2nd difference, suggested -0.05
+  foot_slip:                {weight: 0.0, height_thresh: 0.07}   # suggested -0.1 ; contact proxy = ankle link z < thresh
+
+terminations:
+  anchor_pos_z: 0.25             # |anchor z error| m
+  anchor_ori: 0.8                # projected-gravity z error
+  ee_body_pos_z: 0.25            # ankle/wrist z error m
+
+sampling:                        # BeyondMimic adaptive sampling of reset time within the motion
+  mode: adaptive                 # adaptive | uniform | start
+  kernel_size: 1                 # smoothing kernel over time bins
+  lambda: 0.8
+  uniform_ratio: 0.1             # fraction of uniform sampling mixed in
+  alpha: 0.001
+  # reset-state noise (RSI):
+  pose_range: {x: 0.05, y: 0.05, z: 0.01, roll: 0.1, pitch: 0.1, yaw: 0.2}
+  joint_position_range: 0.1
+
+action:
+  scale_multiplier: 1.0          # multiplies the per-joint action scale (0.25*effort/kp)
+  ema_filter: false              # a = alpha*a_t + (1-alpha)*a_prev_filtered; SAME in deploy/mujoco_runner.py
+  ema_alpha: 0.6
+  delay_steps: [0, 0]            # action/actuator command delay in POLICY steps (converted to physics steps)
+
+domain_randomization:
+  ramp_iterations: 0             # linear ramp of all ranges from nominal to full over N PPO iterations (0 = immediately full)
+  # Each term: enabled + range. mode "reset" = new draw every episode.
+  friction:         {enabled: false, range: [0.3, 1.2]}    # foot geom sliding friction (MuJoCo has one mu; no static/dynamic split)
+  link_mass_scale:  {enabled: false, range: [0.85, 1.15]}  # all links, density scale (mass+inertia consistent)
+  torso_payload_kg: {enabled: false, range: [-1.0, 3.0]}
+  wrist_mass_kg:    {enabled: false, range: [0.0, 0.7]}    # added per hand
+  torso_com_m:      {enabled: true,  range: [-0.05, 0.05]} # xyz offset (stage-1 default is ON)
+  kp_scale:         {enabled: false, range: [0.75, 1.25]}
+  kd_scale:         {enabled: false, range: [0.7, 1.3]}
+  effort_scale:     {enabled: false, range: [0.75, 1.1]}   # motor strength / effort limit
+  encoder_bias_rad: {enabled: true,  range: [-0.01, 0.01]} # stage-1 default is ON
+  joint_frictionloss: {enabled: false, range: [0.0, 0.4]}
+  joint_damping:    {enabled: false, range: [0.0, 0.1]}
+  joint_armature_scale: {enabled: false, range: [0.8, 1.25]}
+  push:             {enabled: true, interval_s: [1.0, 3.0], lin_vel: 0.5, ang_vel: 0.0}   # uniform +/- ; stage-1 default
+  # NOT supported in training (documented, use committee_sim): gravity tilt, per-episode physics dt
