@@ -91,18 +91,35 @@ def finish(stage, run_dir, rc, t0):
     return 0 if ck is not None else 1
 
 
+def resolve_pose(pose):
+    """A pose FOLDER (as handed out, e.g. motion_g1_23dof.npz + .csv + metadata) -> the one motion file in it.
+    Returns (file, default motion name). The folder name is used as the motion name."""
+    if not pose.is_dir():
+        return pose, pose.stem
+    for ext in (".npz", ".csv", ".pkl"):
+        files = sorted(f for f in pose.glob(f"*{ext}") if not f.name.startswith("."))
+        if len(files) == 1:
+            print(f"  pose folder {pose.name}/ -> using {files[0].name}", flush=True)
+            return files[0], pose.name
+        if len(files) > 1:
+            sys.exit(f"pose folder {pose} has several {ext} files: {[f.name for f in files]}\n"
+                     f"  -> give the file, e.g. pose:{files[0]}")
+    sys.exit(f"no motion file (.npz / .csv / .pkl) in folder {pose}")
+
+
 def convert_pose(pose, a):
     """Convert a raw pose file into motions/processed/<name>.npz (+csv, mp4, report). Pops loader keys out of `a`."""
+    pose, default_name = resolve_pose(pose)
     loader_args = []
     for k, flag in LOADER.items():
         if k in a: loader_args += [flag, a.pop(k)]
     if is_processed_npz(pose):
         banner(f"motion already processed: {pose}")
         return pose
-    stem = re.sub(r"[^\w.-]", "_", a.pop("motion_name", pose.stem))
+    stem = re.sub(r"[^\w.-]", "_", a.pop("motion_name", default_name))
     banner(f"converting pose file {pose}")
     if run([PY, ROOT / "tools/load_motion.py", pose, "--name", stem, *loader_args]) != 0:
-        sys.exit("motion conversion FAILED (see error above). Fix with e.g. --fps:30 --quat:wxyz")
+        sys.exit("motion conversion FAILED (see the error above)")
     motion = ROOT / "motions/processed" / f"{stem}.npz"
     run([PY, ROOT / "tools/replay_kinematic.py", motion.with_suffix(".csv"), "--out", motion.with_suffix(".mp4"), "--max-seconds", "30"])
     print(f"  replay video: {motion.with_suffix('.mp4')}")
