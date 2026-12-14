@@ -43,7 +43,8 @@ def banner(msg):
 def run(cmd):
     """Run a child; Ctrl-C is forwarded once and we wait for the child to save its logs."""
     print("$ " + " ".join(map(str, cmd)), flush=True)
-    p = subprocess.Popen([str(c) for c in cmd], cwd=ROOT)
+    # the child must react to SIGINT even if we were started with SIGINT ignored (e.g. `nohup ... &` from a script)
+    p = subprocess.Popen([str(c) for c in cmd], cwd=ROOT, preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL))
     while True:
         try:
             return p.wait()
@@ -110,6 +111,8 @@ def convert_pose(pose, a):
 
 
 def main():
+    # `pkill -INT -f stage_cli.py` must stop training like Ctrl-C, also when started in the background
+    signal.signal(signal.SIGINT, signal.default_int_handler)
     stage = sys.argv[1]
     a = parse(sys.argv[2:])
     t0 = time.time()
