@@ -339,7 +339,16 @@ def main():
     ap.add_argument("--cutoff", type=float, default=7.0, help="Butterworth low-pass Hz (0 = off)")
     ap.add_argument("--pad-start", type=float, default=1.0); ap.add_argument("--pad-end", type=float, default=1.0)
     ap.add_argument("--no-npz", action="store_true"); ap.add_argument("--outdir", default=str(ROOT / "motions" / "processed"))
+    ap.add_argument("--config", help="experiment yaml: takes motions.loader.* (cutoff_hz, pad_*_s, fps, quat_order) unless given on the CLI")
     a = ap.parse_args()
+    if a.config:
+        from tools.expcfg import load_config
+        L = load_config(a.config)["motions"]["loader"]
+        if a.fps is None: a.fps = L["fps"]
+        if a.quat_order == "auto": a.quat_order = L["quat_order"]
+        a.cutoff = L["cutoff_hz"] if a.cutoff == 7.0 else a.cutoff
+        a.pad_start = L["pad_start_s"] if a.pad_start == 1.0 else a.pad_start
+        a.pad_end = L["pad_end_s"] if a.pad_end == 1.0 else a.pad_end
     name = a.name or Path(a.input).stem
     Path(a.outdir).mkdir(parents=True, exist_ok=True)
     print(f"== loading {a.input}")

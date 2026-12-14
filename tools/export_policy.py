@@ -82,7 +82,7 @@ def export(run_dir, ckpt=None, out_name="policy"):
         policy_file=onnx_path.name, checkpoint=ckpt.name, iteration=int(torch.load(ckpt, map_location="cpu", weights_only=False)["iter"]),
         run=run_dir.name, task=cfg["task"], joint_names=[j["name"] for j in J],
         kp=[j["kp"] for j in J], kd=[j["kd"] for j in J], effort_limit=[j["effort_limit"] for j in J],
-        joint_range=[j["range"] for j in J], default_joint_pos=[j["default_pos"] for j in J],
+        joint_range=[j["range"] for j in J], armature=[j["armature"] for j in J], default_joint_pos=[j["default_pos"] for j in J],
         action_scale=[j["action_scale"] * mult for j in J],
         physics_dt=cfg["timing"]["physics_dt"], decimation=cfg["timing"]["decimation"],
         control_dt=cfg["timing"]["physics_dt"] * cfg["timing"]["decimation"],

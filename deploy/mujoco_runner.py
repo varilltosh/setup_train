@@ -66,6 +66,11 @@ class PolicySim:
         if missing: raise ValueError(f"MJCF lacks policy joints {missing}")
         self.qadr = np.array([m.jnt_qposadr[jid[n]] for n in self.names]); self.dadr = np.array([m.jnt_dofadr[jid[n]] for n in self.names])
         self.jrange = np.array([m.jnt_range[jid[n]] for n in self.names])
+        # Explicit PD (kd*dt/inertia) diverges on MJCFs without joint armature (e.g. unitree_ros g1_23dof*.xml at dt=0.005).
+        zero = m.dof_armature[self.dadr] == 0.0
+        if zero.any() and "armature" in self.meta:
+            m.dof_armature[self.dadr[zero]] = np.array(self.meta["armature"])[zero]
+            print(f"[runner] WARNING: MJCF has zero armature on {int(zero.sum())} policy joints; using training armature (explicit PD is unstable otherwise)")
         # extra (uncontrolled-by-policy) hinge joints: hold at 0
         self.extra = [(n, j) for n, j in jid.items() if n and n not in self.names and m.jnt_type[j] != mujoco.mjtJoint.mjJNT_FREE]
         self.ex_qadr = np.array([m.jnt_qposadr[j] for _, j in self.extra], int); self.ex_dadr = np.array([m.jnt_dofadr[j] for _, j in self.extra], int)

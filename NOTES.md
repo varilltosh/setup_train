@@ -32,3 +32,31 @@ Task `Unitree-G1-23DOF-Tracking-No-State-Estimation`; 23 joints = 6/leg + waist_
 - Reward weights (code): root pos .5 (σ.3), root ori .5 (.4), body pos 1 (.3), body ori 1 (.4), lin vel 1 (1.0), ang vel 1 (3.14), action_rate -0.1, joint_limit -10, self_collision -10.
 - PPO defaults: 512-256-128 ELU, lr 1e-3 adaptive (kl .01), epochs 5, minibatch 4, gamma .99, lam .95, clip .2, entropy .005, 24 steps/env, save every 500.
 - Motion CSV for csv_to_npz: columns = xyz, quat **xyzw**, 23 joints (converter reorders to wxyz). NPZ keys: fps, joint_pos, joint_vel, body_pos_w, body_quat_w, body_lin_vel_w, body_ang_vel_w (all bodies of the entity).
+
+## Measured on the dev laptop (RTX 4060 Laptop 8 GB, 20 thr) — NOT the 4090 VMs
+Stage-1 default config, LAFAN1 dance1 (6674 frames padded), policy 512-256-128, 24 steps/env:
+| num_envs | env-steps/s | s / iteration | note |
+|---|---|---|---|
+| 256 | ~9.4k (cold) | 0.51 | smoke_test.yaml, 60 it = 38 s |
+| 512 | 21.0k | 0.58 | |
+| 1024 | 34.1k | 0.72 | |
+| 2048 | 51.0k | 0.96 | |
+| 4096 | 60.1k | 1.64 | ~3.8 GB VRAM -> fits in 8 GB |
+Extrapolation: 30000 iterations @4096 envs ≈ 13.7 h on this laptop. Stage-2 all-DR-ON at 256 envs costs ~2x per iteration (0.5 -> 1.1 s) because mjlab re-computes model constants on every reset.
+
+## Verified behaviours / findings
+- Observation parity (training env vs deploy/mujoco_runner.py, same perturbed state, frames 0/80/400): **max abs diff 1.3e-7** (float32 rounding), per term <= 1.3e-7. Unavoidable differences remain in *dynamics* (training = implicit MuJoCo position actuator at dt 0.005, deploy = explicit PD; MJCF damping/frictionloss/armature differ).
+- ONNX exported by tools/export_policy.py is bit-identical in output to the training runner's own exporter (max diff 0.0); obs normalizer `(x-mean)/(std+0.01)` is inside the graph.
+- Runner runs at dt 0.005 (decimation 4) and 0.002 (decimation 10); policy rate stays 50 Hz. Runs with only host mujoco+numpy+onnxruntime (tested with the conda mjlab python outside our venv).
+- **Explicit PD diverges on MJCFs with zero joint armature** (unitree_ros g1_23dof*.xml: max |q-q_ref| 208 rad at dt 0.005). Runner now substitutes the training armature (from policy_meta.json) whenever an MJCF joint has armature exactly 0 and prints a WARNING. Ask the committee which model/armature they use.
+- Quaternion-order auto-detect: frame-to-frame rotation angle is invariant to component permutation, so only whole-clip uprightness can discriminate (implemented; ambiguous for a static root -> assume xyzw + warning).
+- fps inference: the TRUE fps is the LARGEST candidate that keeps speeds plausible (over-estimating fps inflates speeds). Inherently ambiguous for slow motions -> always confirm fps at the briefing.
+- LAFAN1 29-DoF test clip (dance1_subject2): ankle roll exceeds the 23-DoF limit (±0.26) in ~1000 of 3945 frames; smoothing+clip handles it, expect poor tracking of such frames.
+- Policy obs (No-State-Estimation actor) = ref joint pos+vel (46) + torso-anchor ori in robot frame (6, first two matrix columns) + gyro (3) + joint pos-default (23) + joint vel (23) + last action (23) = 124. It uses **global heading vs the reference**: robot must start aligned with motion frame 0.
+- Config system: unknown keys raise; DR terms ramp linearly via `domain_randomization.ramp_iterations`; custom pieces live in tools/exp_mdp.py (EMA action filter, foot-slip reward, ramped DR wrapper, critic DR-params obs). Verified by a real stage-2 run with every option ON (15 iterations, no crash).
+- Ramp restarts from 0 when a run is resumed (common_step_counter is per-run in our wrapper) — acceptable for stage 2.
+
+## Open questions / not done
+- Foot-skate correction not implemented (reported only). Multi-motion/generalist, overnight automation: out of scope per brief.
+- History-length > 0 in deploy/mujoco_runner.py assumes oldest->newest stacking; parity test only covers history 0. Verify before using history in a submission.
+- Gravity tilt / per-episode dt randomization are committee_sim-only (see RUNBOOK §7).
