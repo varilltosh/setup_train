@@ -13,19 +13,12 @@ git clone <repo url> setup_train && cd setup_train
 * Loader options for stage 1: `--fps:30 --quat:wxyz --cutoff:7`. A `pose:` that is already a processed `.npz` is used as is.
 * `config:` picks the "behind" defaults file (default stage 1: `configs/experiments/stage1_default.yaml`, stage 2: `configs/experiments/stage2_robust.yaml`).
 * Ctrl-C stops cleanly and still prints the result paths. Stage 2 continues the iteration count of stage 1 (model_699 -> model_700…).
-### Optional: web page instead of typing commands
-```bash
-./web.sh                       # then open http://127.0.0.1:8000  (training logs also print in this terminal)
-```
-Tabs: **1 Motion** (upload the pose file or give a path on the VM, conversion options, report + replay video) ->
-**2 Stage 1** (every config key as a form, defaults from the config files, changed rows are yellow, only those are sent) ->
-**3 Stage 2** (pick a Stage-1 checkpoint; settings that must match it are locked) -> **4 Runs & downloads** (policy package / whole run as zip).
-The bottom panel always shows the running job: progress bar, ETA, reward curve, log, Stop button (= Ctrl-C, checkpoints are kept).
-One job at a time. It only calls the same scripts as the commands above, so the command line keeps working.
-Each tab also shows the **exact command line** for the current settings (📋 Copy): build it in the page, paste it into any terminal (e.g. an EC2 over SSH). `./convert.sh pose:<file> [--quat:wxyz ...]` converts without training.
-On a VM that you reach over SSH: `ssh -L 8000:localhost:8000 <vm>` on your laptop, then open http://localhost:8000.
-`./web.sh --host 0.0.0.0` exposes it to the network **without a login**: only on a trusted network.
-Motion option `--ground:per_frame` (also on the Motion tab) puts the lowest foot on the floor in every frame. Use it when the report says FLOATING; it also removes real jumps.
+### Building commands with a page (on your own computer, not on the VM)
+The separate project `website_train_cmd` (next to this repo) is a page that only BUILDS the commands above:
+`python3 build.py` there, open `index.html`, fill the forms, 📋 Copy, paste into the VM's SSH terminal.
+`./convert.sh pose:<file> [--quat:wxyz --ground:per_frame ...]` converts a pose file without training.
+Motion option `--ground:per_frame` puts the lowest foot on the floor in every frame. Use it when the report says FLOATING; it also removes real jumps.
+Long runs over SSH: `PYTHONUNBUFFERED=1 nohup ./train_stage1.sh ... > s1.log 2>&1 &` then `tail -f s1.log` (Ctrl-C only stops the view). Stop training: `pkill -INT -f stage_cli.py`.
 
 * `runs/LATEST_STAGE1.txt` / `LATEST_STAGE2.txt` hold the last result paths. Evaluate: `scripts/eval.sh <run folder> model_N.pt --episodes 200`.
 
