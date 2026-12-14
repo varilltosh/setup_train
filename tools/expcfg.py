@@ -19,6 +19,17 @@ def deep_merge(a: dict, b: dict) -> dict:
     return out
 
 
+def coerce_types(base, over):
+    """Overrides typed by hand or sent by the web page lose int/float distinction (1.0 -> 1). Restore the default's type."""
+    if isinstance(over, dict) and isinstance(base, dict):
+        return {k: coerce_types(base.get(k), v) if k in base else v for k, v in over.items()}
+    if isinstance(base, float) and isinstance(over, int) and not isinstance(over, bool):
+        return float(over)
+    if isinstance(base, list) and isinstance(over, list) and len(base) == len(over):
+        return [coerce_types(b, o) for b, o in zip(base, over)]
+    return over
+
+
 def check_keys(base: dict, over: dict, path="") -> None:
     for k, v in over.items():
         if k not in base:
@@ -33,7 +44,7 @@ def check_keys(base: dict, over: dict, path="") -> None:
 def load_config(exp_path: str | Path | None, overrides: dict | None = None) -> dict:
     base = yaml.safe_load(open(BASE))
     exp = yaml.safe_load(open(exp_path)) if exp_path else {}
-    exp = deep_merge(exp or {}, overrides or {})
+    exp = coerce_types(base, deep_merge(exp or {}, overrides or {}))
     check_keys(base, exp)
     stage = exp.get("stage", base["stage"])
     pre_path = PRESETS / f"{stage}.yaml"

@@ -146,7 +146,8 @@ def main():
         motion = motions[0]
         banner(f"STAGE 2 | from checkpoint {ch}\n          motion {motion.name} (taken from the stage-1 run folder)")
         sets += ["training.resume_run=null", f"training.init_checkpoint={ch}"]
-        name = a.pop("name", f"s2_{src_run.name.split('_' + host)[0].removeprefix('s1_')}")
+        base_name = re.sub(r"_[^_]+_\d{8}-\d{6}$", "", src_run.name)   # drop _<machine>_<timestamp>
+        name = a.pop("name", f"s2_{base_name.removeprefix('s1_')}")
 
     sets += [f"motions.files=[{motion}]", f"name={name}"]
     for k, v in a.items():

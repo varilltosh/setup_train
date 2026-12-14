@@ -22,6 +22,7 @@ Tabs: **1 Motion** (upload the pose file or give a path on the VM, conversion op
 **3 Stage 2** (pick a Stage-1 checkpoint; settings that must match it are locked) -> **4 Runs & downloads** (policy package / whole run as zip).
 The bottom panel always shows the running job: progress bar, ETA, reward curve, log, Stop button (= Ctrl-C, checkpoints are kept).
 One job at a time. It only calls the same scripts as the commands above, so the command line keeps working.
+Each tab also shows the **exact command line** for the current settings (📋 Copy): build it in the page, paste it into any terminal (e.g. an EC2 over SSH). `./convert.sh pose:<file> [--quat:wxyz ...]` converts without training.
 On a VM that you reach over SSH: `ssh -L 8000:localhost:8000 <vm>` on your laptop, then open http://localhost:8000.
 `./web.sh --host 0.0.0.0` exposes it to the network **without a login**: only on a trusted network.
 Motion option `--ground:per_frame` (also on the Motion tab) puts the lowest foot on the floor in every frame. Use it when the report says FLOATING; it also removes real jumps.

@@ -82,6 +82,8 @@ pre#log{flex:1;min-height:0;margin:0;background:#0f172a;color:#d7e0ee;padding:8p
 .toast.e{background:var(--bad)}
 @media(max-width:850px){.row{grid-template-columns:1fr 1fr}#job{grid-template-columns:1fr;height:380px}}
 #t-runs .card{overflow-x:auto}#runs td:last-child{white-space:nowrap}#runs td,#runs th{padding:5px 6px}#runs .btn{padding:4px 9px;font-size:12px}
+.cmdbox{margin-top:10px;border-top:1px solid var(--line);padding-top:10px}
+pre.cmd{background:#0f172a;color:#e2e8f0;font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace;padding:10px 12px;border-radius:7px;white-space:pre-wrap;word-break:break-all;margin:6px 0 0}
 </style>
 </head>
 <body>
@@ -117,7 +119,7 @@ pre#log{flex:1;min-height:0;margin:0;background:#0f172a;color:#d7e0ee;padding:8p
         <label class="f">Pad end (s)<input type="text" id="c-pe" value="1.0"></label>
         <label class="f">Ground fix<select id="c-ground"><option value="percentile">percentile (one shift, keeps jumps)</option><option value="per_frame">per_frame (feet on floor every frame)</option></select></label>
       </div>
-      <div class="toolbar" style="margin-top:12px"><button class="btn pri" id="convert">Convert and preview</button><span class="sub" style="margin:0">Progress and log are in the panel at the bottom.</span></div>
+      <div class="toolbar" style="margin-top:12px"><button class="btn pri" id="convert">Convert and preview</button><span class="sub" style="margin:0">Progress and log are in the panel at the bottom.</span></div><div class="cmdbox"><div class="toolbar"><b>Command line</b><span class="sub" style="margin:0">the same run without this page: paste it in a terminal, inside the <code>setup_train</code> folder</span><span style="flex:1"></span><button class="btn" id="c-copy">📋 Copy</button></div><pre class="cmd" id="c-cmd"></pre></div>
     </div>
     <div class="card" id="reportcard" style="display:none"></div>
     <div class="card">
@@ -137,7 +139,7 @@ pre#log{flex:1;min-height:0;margin:0;background:#0f172a;color:#d7e0ee;padding:8p
       </div>
     </div>
     <div class="card"><div class="toolbar"><input type="text" id="s1-search" placeholder="search settings (key or description)" style="max-width:360px"><span id="s1-count" class="pill mu">0 changed</span><span style="flex:1"></span><button class="btn" id="s1-reset">Reset all</button><button class="btn pri" id="s1-go">Start Stage 1</button></div>
-      <div id="s1-vram" class="sub" style="margin:8px 0 0"></div></div>
+      <div id="s1-vram" class="sub" style="margin:8px 0 0"></div><div class="cmdbox"><div class="toolbar"><b>Command line</b><span class="sub" style="margin:0">the same run without this page: paste it in a terminal, inside the <code>setup_train</code> folder</span><span style="flex:1"></span><button class="btn" id="s1-copy">📋 Copy</button></div><label class="f" style="margin-top:6px">pose path in the command. Empty = the motion selected above. On another machine: that machine's pose file, e.g. /data/committee.csv (a raw file is converted first; add --quat:wxyz etc. if needed)<input type="text" id="s1-pose"></label><pre class="cmd" id="s1-cmd"></pre></div></div>
     <div id="form-stage1"></div>
   </section>
 
@@ -155,7 +157,7 @@ pre#log{flex:1;min-height:0;margin:0;background:#0f172a;color:#d7e0ee;padding:8p
       <div id="s2-info" style="margin-top:10px"></div>
     </div>
     <div class="card"><div class="toolbar"><input type="text" id="s2-search" placeholder="search settings (key or description)" style="max-width:360px"><span id="s2-count" class="pill mu">0 changed</span><span style="flex:1"></span><button class="btn" id="s2-reset">Reset all</button><button class="btn pri" id="s2-go">Start Stage 2</button></div>
-      <div id="s2-vram" class="sub" style="margin:8px 0 0"></div></div>
+      <div id="s2-vram" class="sub" style="margin:8px 0 0"></div><div class="cmdbox"><div class="toolbar"><b>Command line</b><span class="sub" style="margin:0">the same run without this page: paste it in a terminal, inside the <code>setup_train</code> folder</span><span style="flex:1"></span><button class="btn" id="s2-copy">📋 Copy</button></div><p class="sub" style="margin:4px 0 0">Checkpoint path is relative to <code>setup_train</code>. On another machine, use the checkpoint there (paste it in the path box above).</p><pre class="cmd" id="s2-cmd"></pre></div></div>
     <div id="form-stage2"></div>
   </section>
 
@@ -262,6 +264,7 @@ function updateCount(stage){
   $('#'+(stage==='stage1'?'s1':'s2')+'-count').textContent=n+' changed';
   document.querySelectorAll(`#form-${stage} details`).forEach(d=>{const c=d.querySelector('.c'),k=per[d.dataset.g]||0;c.style.display=k?'':'none';c.textContent=k+' changed'});
   vramHint(stage);
+  renderCmd(stage);
 }
 function vramHint(stage){
   const st=S[stage],el=$('#'+(stage==='stage1'?'s1':'s2')+'-vram');if(!st.schema)return;
@@ -284,6 +287,42 @@ async function loadSchema(stage){
   renderForm(stage);
 }
 
+/* ---------------- command line generation ---------------- */
+const shq=t=>/^[\w.:\/=+\-,@%]+$/.test(t)?t:"'"+t.replace(/'/g,"'\\''")+"'";
+function cliVal(v){if(typeof v==='string')return /^(true|false|null|yes|no|on|off|~|[-+.\d].*|)$/i.test(v)?JSON.stringify(v):v;return JSON.stringify(v)}
+function rel(p){const r=STATUS&&STATUS.root;return r&&p&&p.startsWith(r+'/')?p.slice(r.length+1):p}
+const fmtCmd=parts=>parts.length>3?parts.join(' \\\n    '):parts.join(' ');
+function stageCmd(stage){
+  const st=S[stage];if(!st.schema)return'';
+  const parts=[stage==='stage1'?'./train_stage1.sh':'./train_stage2.sh'];
+  if(stage==='stage1'){const p=$('#s1-pose').value.trim()||rel($('#s1-motion').value)||'<pose file>';parts.push(shq('pose:'+p))}
+  else{const c=currentCkpt();parts.push(shq('ch:'+(c?rel(c):'<stage-1 checkpoint .pt>')))}
+  const nm=$('#'+(stage==='stage1'?'s1':'s2')+'-name').value.trim();if(nm)parts.push(shq('--name:'+nm.replace(/[^\w.-]/g,'_')));
+  for(const f of st.schema.fields){const v=st.vals[f.path];if(!eq(v,f.default))parts.push(shq(`--${f.path}:${cliVal(v)}`))}
+  return fmtCmd(parts);
+}
+function renderCmd(stage){const el=$('#'+(stage==='stage1'?'s1':'s2')+'-cmd');if(el)el.textContent=stageCmd(stage)}
+function convCmd(){
+  const parts=['./convert.sh',shq('pose:'+(uploaded?rel(uploaded):'<pose file>'))];
+  const nm=$('#c-name').value.trim(),fps=$('#c-fps').value.trim(),q=$('#c-quat').value,cut=$('#c-cutoff').value.trim(),ps=$('#c-ps').value.trim(),pe=$('#c-pe').value.trim(),g=$('#c-ground').value;
+  if(nm)parts.push(shq('--name:'+nm));if(fps&&fps!=='auto')parts.push(shq('--fps:'+fps));if(q!=='auto')parts.push('--quat:'+q);
+  if(cut&&+cut!==7)parts.push(shq('--cutoff:'+cut));if(ps&&+ps!==1)parts.push(shq('--pad_start:'+ps));if(pe&&+pe!==1)parts.push(shq('--pad_end:'+pe));if(g!=='percentile')parts.push('--ground:'+g);
+  return fmtCmd(parts);
+}
+function renderConvCmd(){$('#c-cmd').textContent=convCmd()}
+async function copyText(t,btn){
+  try{await navigator.clipboard.writeText(t)}
+  catch(e){const ta=h('textarea',{style:'position:fixed;left:-9999px'});ta.value=t;document.body.append(ta);ta.select();document.execCommand('copy');ta.remove()}
+  const o=btn.textContent;btn.textContent='✓ Copied';setTimeout(()=>btn.textContent=o,1500);
+}
+$('#s1-copy').onclick=e=>copyText(stageCmd('stage1').replace(/ \\\n {4}/g,' '),e.target);
+$('#s2-copy').onclick=e=>copyText(stageCmd('stage2').replace(/ \\\n {4}/g,' '),e.target);
+$('#c-copy').onclick=e=>copyText(convCmd().replace(/ \\\n {4}/g,' '),e.target);
+['#s1-pose','#s1-name'].forEach(id=>$(id).addEventListener('input',()=>renderCmd('stage1')));
+$('#s1-motion').addEventListener('change',()=>{$('#s1-pose').placeholder=rel($('#s1-motion').value);renderCmd('stage1')});
+['#s2-name','#s2-path'].forEach(id=>$(id).addEventListener('input',()=>renderCmd('stage2')));
+document.querySelectorAll('#convcard input,#convcard select').forEach(el=>{el.addEventListener('input',renderConvCmd);el.addEventListener('change',renderConvCmd)});
+
 /* ---------------- motion tab ---------------- */
 const drop=$('#drop');
 drop.onclick=()=>$('#file').click();
@@ -303,6 +342,7 @@ function upload(file){
 function setUploaded(path){
   uploaded=path;$('#convcard').style.display='';$('#convfile').textContent=path;
   $('#c-name').value=base(path).replace(/\.[^.]+$/,'').replace(/[^\w.-]/g,'_');
+  renderConvCmd();
 }
 $('#usepath').onclick=()=>{const p=$('#localpath').value.trim();if(!p)return toast('type a path first',true);setUploaded(p);$('#upmsg').replaceChildren(h('div',{class:'msg i'},'Using file on this machine: '+p))};
 $('#convert').onclick=async()=>{
@@ -334,7 +374,7 @@ async function loadMotions(){
   if(!MOTIONS.length)tb.append(h('tr',{},h('td',{colspan:6,class:'sub'},'none yet: upload a pose file above')));
   const sel=$('#s1-motion'),keep=sel.value;sel.replaceChildren(...MOTIONS.map(m=>h('option',{value:m.path},m.name)));if(keep&&MOTIONS.some(m=>m.path===keep))sel.value=keep;
 }
-function S1motion(path){$('#s1-motion').value=path}
+function S1motion(path){$('#s1-motion').value=path;$('#s1-pose').placeholder=rel(path);renderCmd('stage1')}
 
 /* ---------------- stage 1 / 2 start ---------------- */
 $('#s1-go').onclick=async()=>{
@@ -477,6 +517,7 @@ $('#j-min').onclick=()=>{const j=$('#job');j.classList.toggle('min');$('#j-min')
   const tab=(location.hash||'#motion').slice(1);
   await pollStatus();
   await Promise.all([loadSchema('stage1'),loadSchema('stage2'),loadMotions(),loadRuns()]);
+  $('#s1-pose').placeholder=rel($('#s1-motion').value);renderCmd('stage1');renderCmd('stage2');
   wireSearch('stage1','#s1-search');wireSearch('stage2','#s2-search');
   showTab(TABS.some(t=>t[0]===tab)?tab:'motion');
   if(STATUS.job.id&&STATUS.job.status==='running')toast('A job is already running on this machine; showing it in the panel below');
