@@ -3,6 +3,7 @@
 
   ./train_stage1.sh pose:/path/to/motion.csv [--iters:500] [--envs:8192] [--name:myrun] [--any.config.key:value ...]
   ./train_stage2.sh ch:/path/to/run_or_model.pt [--iters:2000] [--any.config.key:value ...]
+  ./train_stage2.sh ch:latest ...   (= the checkpoint in runs/LATEST_STAGE1.txt, the last finished stage 1 here)
 
 Argument forms accepted: --key:value  --key=value  key:value   (values are YAML: 500, 1e-4, true, [0.3,1.6])
 Shortcuts: iters -> training.max_iterations, envs -> training.num_envs, seed -> training.seed, save -> training.save_interval,
@@ -182,7 +183,14 @@ def main():
         name = a.pop("name", f"s1_{motion.stem}")
     else:
         if "ch" not in a: sys.exit("missing ch:<stage-1 checkpoint .pt or run folder>   e.g. ./train_stage2.sh ch:runs/s1_x/model_699.pt")
-        ch = Path(a.pop("ch")).expanduser().resolve()
+        ch_arg = a.pop("ch")
+        if ch_arg == "latest":                     # the checkpoint the last stage-1 run on this machine finished with
+            lf = ROOT / "runs" / "LATEST_STAGE1.txt"
+            lines = lf.read_text().split() if lf.exists() else []
+            if len(lines) < 2: sys.exit(f"ch:latest -> no finished stage-1 run recorded in {lf}")
+            ch_arg = lines[1]
+            print(f"  ch:latest -> {ch_arg}", flush=True)
+        ch = Path(ch_arg).expanduser().resolve()
         if ch.is_dir():
             ck = latest_model(ch)
             if ck is None: sys.exit(f"no model_*.pt in {ch}")
