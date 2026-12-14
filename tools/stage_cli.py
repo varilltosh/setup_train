@@ -8,6 +8,7 @@ Argument forms accepted: --key:value  --key=value  key:value   (values are YAML:
 Shortcuts: iters -> training.max_iterations, envs -> training.num_envs, seed -> training.seed, save -> training.save_interval,
            lr -> training.learning_rate, name -> name, config -> experiment yaml with the defaults ("behind" config)
 Motion loader options (stage 1): fps, quat (xyzw|wxyz), cutoff, pad_start, pad_end, ground (percentile|per_frame)
+Graphs: plot_every (default 100; 0 = off) -> runs/<run>/curves.png + runs/<run>/graphs/curves_it<N>.png
 """
 import json, os, re, signal, socket, subprocess, sys, time
 from datetime import datetime
@@ -54,6 +55,32 @@ def run(cmd):
             except Exception: pass
 
 
+def start_plotter(run_dir, every):
+    """Background helper: saves <run>/curves.png + graphs/curves_it<N>.png every `every` iterations.
+    Own session, so Ctrl-C / pkill -INT only reach training; it is stopped by stop_plotter()."""
+    if every <= 0:
+        return None
+    try:
+        return subprocess.Popen([PY, str(ROOT / "tools/progress.py"), str(run_dir), "--auto-png", str(every), "--parent", str(os.getpid())],
+                                cwd=ROOT, start_new_session=True)
+    except Exception as e:
+        print(f"[graph] could not start the graph saver: {e}", flush=True)
+        return None
+
+
+def stop_plotter(p, run_dir):
+    """Stop the background saver, then draw the final graph once."""
+    if p is None:
+        return
+    try:
+        p.terminate(); p.wait(timeout=20)
+    except Exception:
+        try: p.kill()
+        except Exception: pass
+    if list(Path(run_dir).glob("events.out.tfevents.*")):
+        subprocess.call([PY, str(ROOT / "tools/progress.py"), str(run_dir), "--png-only", "--snapshot"], cwd=ROOT)
+
+
 def is_processed_npz(path):
     if not str(path).endswith(".npz"): return False
     import numpy as np
@@ -83,7 +110,8 @@ def finish(stage, run_dir, rc, t0):
     print(f"  last checkpoint : {ck}")
     print(f"  policy (ONNX)   : {pkg / 'policy.onnx' if pkg else '-'}")
     print(f"  package folder  : {pkg if pkg else '-'}   (give this folder to evaluators)")
-    print(f"  training log    : {run_dir / 'training_log.csv'}   |   tensorboard --logdir {run_dir}")
+    print(f"  training graph  : {run_dir / 'curves.png'}   (history: {run_dir / 'graphs'}/)")
+    print(f"  training log    : {run_dir / 'training_log.csv'}")
     if stage == "stage1" and ck is not None:
         print(f"\n  next -> ./train_stage2.sh ch:{ck}")
     if ck is not None:
@@ -169,6 +197,7 @@ def main():
         base_name = re.sub(r"_[^_]+_\d{8}-\d{6}$", "", src_run.name)   # drop _<machine>_<timestamp>
         name = a.pop("name", f"s2_{base_name.removeprefix('s1_')}")
 
+    plot_every = int(a.pop("plot_every", 100))
     sets += [f"motions.files=[{motion}]", f"name={name}"]
     for k, v in a.items():
         sets.append(f"{SHORT.get(k, k)}={v}")
@@ -179,8 +208,11 @@ def main():
         sys.exit("config check FAILED (see error above) - nothing was trained")
     import shutil; shutil.rmtree(str(run_dir) + "_dryrun", ignore_errors=True)
 
-    banner(f"{stage.upper()} | training -> {run_dir}\n  (Ctrl-C stops cleanly; progress: tensorboard --logdir {run_dir})")
+    graph_note = (f"graph every {plot_every} it -> {run_dir}/curves.png (+ graphs/)" if plot_every > 0 else "graphs off (plot_every:0)")
+    banner(f"{stage.upper()} | training -> {run_dir}\n  (Ctrl-C stops cleanly; {graph_note})")
+    plotter = start_plotter(run_dir, plot_every)
     rc = run([PY, ROOT / "scripts/train_exp.py", cfg_path, "--run-dir", run_dir, "--machine", host, "--set", *sets])
+    stop_plotter(plotter, run_dir)
     sys.exit(finish(stage, run_dir, rc, t0))
 
 

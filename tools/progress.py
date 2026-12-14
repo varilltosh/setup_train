@@ -23,11 +23,17 @@ ROWS = [  # tag, label, better ("up" / "down"), format
 ]
 
 
+_EA = {}   # event file -> accumulator; Reload() then reads only what was appended since the last call
+
+
 def load(run):
     from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
     data = {}
     for ev in sorted(glob.glob(str(run / "events.out.tfevents.*"))):
-        ea = EventAccumulator(ev, size_guidance={"scalars": 0}); ea.Reload()
+        ea = _EA.get(ev)
+        if ea is None:
+            ea = _EA[ev] = EventAccumulator(ev, size_guidance={"scalars": 0})
+        ea.Reload()
         for tag in ea.Tags()["scalars"]:
             for e in ea.Scalars(tag):
                 data.setdefault(tag, {})[e.step] = (e.value, e.wall_time)
@@ -124,11 +130,21 @@ def report(run, width=48, png=False):
         save_png(run, data, ep_max)
 
 
-def save_png(run, data, ep_max):
+def ep_max_of(run):
+    cfg = yaml.safe_load(open(run / "resolved_config.yaml")) if (run / "resolved_config.yaml").exists() else {}
+    tm = cfg.get("timing", {})
+    return round(float(tm.get("episode_length_s", 10.0)) / (float(tm.get("physics_dt", 0.005)) * int(tm.get("decimation", 4))))
+
+
+def save_png(run, data, ep_max, snapshot=False, quiet=False):
+    """<run>/curves.png (latest) and, with snapshot, <run>/graphs/curves_it<NNNNNN>.png."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     tags = [r for r in ROWS if r[0] in data]
+    if not tags:
+        return None
+    last = max(data[tags[0][0]])[0]
     fig, axes = plt.subplots(math.ceil(len(tags) / 2), 2, figsize=(11, 2.6 * math.ceil(len(tags) / 2)), squeeze=False)
     for ax, (tag, label, _, _) in zip(axes.flat, tags):
         s = [x for x, _, _ in data[tag]]; v = [y for _, y, _ in data[tag]]
@@ -137,9 +153,44 @@ def save_png(run, data, ep_max):
             ax.axhline(ep_max, color="#999", ls="--", lw=1)
     for ax in list(axes.flat)[len(tags):]:
         ax.axis("off")
-    fig.suptitle(run.name, fontsize=10); fig.tight_layout()
-    out = run / "curves.png"; fig.savefig(out, dpi=110); plt.close(fig)
-    print(f"saved {out}")
+    fig.suptitle(f"{run.name}   iteration {last}", fontsize=10); fig.tight_layout()
+    out = run / "curves.png"
+    tmp = run / ".curves.tmp.png"
+    fig.savefig(tmp, dpi=110); plt.close(fig)
+    os.replace(tmp, out)                      # never leave a half-written curves.png
+    if snapshot:
+        (run / "graphs").mkdir(exist_ok=True)
+        snap = run / "graphs" / f"curves_it{last:06d}.png"
+        import shutil; shutil.copyfile(out, snap)
+    if not quiet:
+        print(f"[graph] iteration {last}: saved {out}" + (f" (+ graphs/curves_it{last:06d}.png)" if snapshot else ""), flush=True)
+    return last
+
+
+def auto_png(run, every, parent=None, poll=10.0):
+    """Runs next to training: saves the graph each time training passes another multiple of `every` iterations."""
+    done = -1
+    while True:
+        finished = (run / "train_info.json").exists()
+        if parent and not finished:
+            try:
+                os.kill(parent, 0)
+            except OSError:
+                finished = True                    # the training launcher is gone: draw once more and stop
+        if list(run.glob("events.out.tfevents.*")):
+            try:
+                data = load(run)
+                rew = data.get("Train/mean_reward", [])
+                if rew:
+                    last = rew[-1][0]
+                    if last // every > done // every or (finished and last != done):
+                        save_png(run, data, ep_max_of(run), snapshot=True)
+                        done = last
+            except Exception as e:                 # a graph must never break training
+                print(f"[graph] skipped: {e}", flush=True)
+        if finished:
+            return
+        time.sleep(poll)
 
 
 def newest_run():
@@ -155,10 +206,27 @@ def main():
     ap.add_argument("--watch", type=float, metavar="SEC", help="refresh every SEC seconds")
     ap.add_argument("--png", action="store_true", help="also save <run>/curves.png")
     ap.add_argument("--width", type=int, default=48)
+    ap.add_argument("--png-only", action="store_true", help="only save the graph picture(s), print no table")
+    ap.add_argument("--snapshot", action="store_true", help="with --png-only: also keep graphs/curves_it<N>.png")
+    ap.add_argument("--auto-png", type=int, metavar="N", help="keep running: save the graph every N iterations until training ends")
+    ap.add_argument("--parent", type=int, help=argparse.SUPPRESS)
+    ap.add_argument("--poll", type=float, default=10.0, help=argparse.SUPPRESS)
     a = ap.parse_args()
     run = Path(a.run) if a.run else newest_run()
+    if a.auto_png:
+        run.mkdir(parents=True, exist_ok=True)
+        try:
+            auto_png(run, a.auto_png, a.parent, a.poll)
+        except KeyboardInterrupt:
+            pass
+        return
     if not run.is_dir():
         sys.exit(f"not a run folder: {run}")
+    if a.png_only:
+        data = load(run)
+        if save_png(run, data, ep_max_of(run), snapshot=a.snapshot) is None:
+            print("no iterations logged yet")
+        return
     if not a.watch:
         report(run, a.width, a.png); return
     try:
