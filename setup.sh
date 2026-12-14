@@ -54,8 +54,23 @@ clone unitree_ros "$UNITREE_ROS_URL" "$UNITREE_ROS_COMMIT" || true
 
 tick
 echo "== [3/6] venv"
-[ -d .venv ] || $PYTHON -m venv --system-site-packages .venv
+if [ ! -f .venv/bin/activate ] || [ ! -x .venv/bin/python ]; then
+  [ -d .venv ] && { echo "   removing broken .venv (left by an earlier failed run)"; rm -rf .venv; }
+  if ! $PYTHON -m venv --system-site-packages .venv 2> .venv_err.txt; then
+    # Ubuntu/Debian strip ensurepip unless python3-venv is installed. Do NOT apt-install on the host:
+    # build the venv without pip and bootstrap pip with the official get-pip.py instead (user space only).
+    echo "   '$PYTHON -m venv' failed: $(head -c 300 .venv_err.txt | tr '\n' ' ')"
+    echo "   -> fallback: venv --without-pip + get-pip.py (no system packages touched)"
+    rm -rf .venv
+    $PYTHON -m venv --system-site-packages --without-pip .venv || { echo "cannot create a venv with $PYTHON. Fix: sudo apt install python3-venv (or python3.X-venv)"; exit 1; }
+    $PYTHON -c "import urllib.request; urllib.request.urlretrieve('https://bootstrap.pypa.io/get-pip.py', '.get-pip.py')" \
+      || { echo "cannot download get-pip.py (offline?). Fix: sudo apt install python3-venv, or copy .venv from another machine"; exit 1; }
+    .venv/bin/python .get-pip.py -q && rm -f .get-pip.py
+  fi
+  rm -f .venv_err.txt
+fi
 source .venv/bin/activate
+python -m pip --version | sed 's/^/   /'
 pip install "${PIPFLAGS[@]}" packaging || true
 
 tick
