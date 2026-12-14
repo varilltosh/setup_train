@@ -1,0 +1,26 @@
+# Committee-simulator randomization (deliberately WIDER than training). Same seed -> same sampled parameters.
+# Every episode draws ALL parameters in a fixed order from default_rng([seed, episode]); disabling a term only zeroes its effect.
+mjcfs:                          # default scenes (override with --mjcf). First one is the "main" model for headline numbers.
+  - third_party/unitree_mujoco/unitree_robots/g1/scene_23dof.xml
+dts: [0.005]                    # physics dts to evaluate (override --dt). Committee may use 0.002 / 0.005.
+episodes: 200
+max_seconds: 0                  # 0 = full motion length; >0 caps episode length (speeds up long motions)
+fall:
+  pelvis_z_min: 0.25
+  tilt_deg: 60
+  below_ref_m: 0.30             # pelvis this far below the reference pelvis ...
+  below_ref_s: 0.5              # ... for longer than this
+randomization:                  # ranges are [lo, hi]
+  friction:        [0.3, 1.6]   # ground + foot sliding friction
+  link_mass_scale: [0.85, 1.15] # per link, mass AND inertia scaled
+  payload_kg:      [-1.0, 3.0]  # added to torso_link mass
+  com_m:           [-0.05, 0.05]# torso_link COM offset per axis
+  kp_scale:        [0.7, 1.3]   # per joint
+  kd_scale:        [0.6, 1.4]   # per joint
+  effort_scale:    [0.75, 1.0]  # one scalar per episode
+  latency_steps:   [0, 3]       # action latency in policy steps (integer)
+  push_speed:      [0.5, 1.2]   # m/s xy velocity kick
+  push_interval_s: [2.0, 6.0]
+  gravity_tilt_deg: [0.0, 7.0]
+  frictionloss:    [0.0, 0.5]   # per policy joint (absolute)
+  armature_scale:  [0.7, 1.3]   # per joint

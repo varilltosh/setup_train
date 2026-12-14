@@ -1,0 +1,7 @@
+# Second smoke config (differs from smoke_test.yaml) to exercise compare_runs.py
+name: smoke_test_b
+stage: stage2
+motions: {files: [motions/processed/lafan_dance1.npz]}
+training: {num_envs: 256, max_iterations: 40, save_interval: 20, learning_rate: 5.0e-4, init_noise_std: 1.0}
+action: {ema_filter: true, ema_alpha: 0.5}
+domain_randomization: {ramp_iterations: 10}

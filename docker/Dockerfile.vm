@@ -1,0 +1,10 @@
+# Simulates a competition VM: Ubuntu 22.04, system Python 3.10, committee stack installed SYSTEM-WIDE
+# (mujoco, mujoco-warp, warp, torch). Our project is then cloned from git and set up with ./setup.sh.
+FROM nvidia/cuda:12.8.1-runtime-ubuntu22.04
+ARG PREINSTALL=1
+ENV DEBIAN_FRONTEND=noninteractive NVIDIA_DRIVER_CAPABILITIES=compute,utility,graphics MUJOCO_GL=egl
+RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-pip python3-venv git ca-certificates \
+      libegl1 libgl1 libglvnd0 libosmesa6 libglfw3 ffmpeg && rm -rf /var/lib/apt/lists/*
+# "committee" stack (versions as on the dev laptop; the VMs may differ -> setup.sh must adapt)
+RUN if [ "$PREINSTALL" = "1" ]; then pip3 install --no-cache-dir numpy==2.2.6 torch==2.9.1 mujoco==3.11.0 mujoco-warp==3.11.0 warp-lang==1.19.0; fi
+WORKDIR /work
