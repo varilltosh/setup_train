@@ -2,7 +2,7 @@
  "policy_file": "policy.onnx",
  "checkpoint": "model_0.pt",
  "iteration": 0,
- "run": "s1_testramthai-g1-23dof-root-fixed-draft_skuba-LENOVO-LOQ_20261214-190524",
+ "run": "s1_MotionThaistyle2_skuba-LENOVO-LOQ_20261214-214309",
  "task": "Unitree-G1-23DOF-Tracking-No-State-Estimation",
  "joint_names": [
   "left_hip_pitch_joint",
@@ -351,5 +351,5 @@
  ],
  "base_ang_vel_source": "gyro at pelvis imu site (== free-joint local angular velocity qvel[3:6])",
  "pd_law": "tau = kp*(q_target-q) - kd*qd, clipped to +/-effort_limit (explicit); training used MuJoCo implicit position actuators",
- "motion_file": "/home/skuba/skuba_ws/src/setup_train/motions/processed/testramthai-g1-23dof-root-fixed-draft.npz"
+ "motion_file": "/home/skuba/skuba_ws/src/setup_train/motions/processed/MotionThaistyle2.npz"
 }
