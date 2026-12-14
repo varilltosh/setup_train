@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>G1 motion tracking: train</title>
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--ink:#1c2330;--mute:#667085;--line:#e1e5eb;--acc:#2358d6;--acc-d:#1a45ab;--ok:#168a3e;--bad:#c62828;--warn:#b86e00;--mod:#fff7e0}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg);display:grid;grid-template-rows:auto auto minmax(0,1fr) auto}
+header{background:#101828;color:#fff;padding:8px 18px;display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+header h1{font-size:16px;margin:0;font-weight:600}
+header .sp{flex:1}
+.gpu{font-size:12px;opacity:.9;display:flex;gap:8px;align-items:center}
+.bar{height:8px;background:#344054;border-radius:4px;overflow:hidden;width:120px}
+.bar>i{display:block;height:100%;background:#4ade80;width:0}
+nav{display:flex;gap:2px;background:#101828;padding:0 14px}
+nav button{background:none;border:0;color:#cbd5e1;padding:9px 16px;font:inherit;cursor:pointer;border-bottom:3px solid transparent}
+nav button.on{color:#fff;border-color:#60a5fa;font-weight:600}
+nav button:hover{color:#fff}
+main{overflow:auto;padding:16px 18px 24px}
+.tab{display:none;max-width:1280px;margin:0 auto}.tab.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px}
+.card h2{font-size:15px;margin:0 0 4px}
+.card .sub{color:var(--mute);margin:0 0 10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px 14px}
+label.f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--mute)}
+input[type=text],select{font:inherit;padding:6px 8px;border:1px solid #cbd2dc;border-radius:6px;background:#fff;color:var(--ink);width:100%}
+input[type=text]:focus,select:focus{outline:2px solid #bcd0ff;border-color:var(--acc)}
+button.btn{font:inherit;border:1px solid #c3cad6;background:#fff;border-radius:7px;padding:7px 13px;cursor:pointer}
+button.btn:hover{background:#f0f3f8}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+button.pri:hover{background:var(--acc-d)}
+button.danger{background:var(--bad);border-color:var(--bad);color:#fff}
+button:disabled{opacity:.5;cursor:not-allowed}
+.drop{border:2px dashed #b6c0d0;border-radius:10px;padding:26px;text-align:center;color:var(--mute);background:#fafbfd;cursor:pointer}
+.drop.over{border-color:var(--acc);background:#eef3ff}
+.row{display:grid;grid-template-columns:minmax(210px,34%) minmax(150px,26%) 1fr auto;gap:8px;align-items:center;padding:5px 6px;border-radius:6px;border-bottom:1px solid #f0f2f5}
+.row .k{font:12px ui-monospace,Menlo,Consolas,monospace;word-break:break-all}
+.row .d{color:var(--mute);font-size:12px}
+.row.mod{background:var(--mod)}
+.row.bad input{outline:2px solid var(--bad)}
+.row.locked{opacity:.75}
+.row input[type=checkbox]{width:18px;height:18px}
+.row .rs{visibility:hidden;border:0;background:none;color:var(--acc);cursor:pointer;font-size:12px}
+.row.mod .rs{visibility:visible}
+details{border:1px solid var(--line);border-radius:8px;margin:8px 0;background:#fff}
+details>summary{cursor:pointer;padding:8px 12px;font-weight:600;display:flex;gap:8px;align-items:center}
+details>summary .n{font-weight:400;color:var(--mute);font-size:12px}
+details>summary .c{background:#ffe9a8;color:#6b4b00;border-radius:10px;padding:0 8px;font-size:12px;font-weight:600}
+details .rows{padding:2px 8px 8px}
+.pill{display:inline-block;border-radius:10px;padding:1px 9px;font-size:12px;font-weight:600}
+.pill.ok{background:#dcfce7;color:#166534}.pill.bad{background:#fee2e2;color:#991b1b}.pill.run{background:#dbeafe;color:#1e40af}.pill.mu{background:#eceff3;color:#475467}.pill.warn{background:#fef3c7;color:#92400e}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{color:var(--mute);font-weight:600;font-size:12px}
+.msg{padding:8px 12px;border-radius:7px;margin:8px 0;font-size:13px}
+.msg.w{background:#fff4d6;color:#7a4b00}.msg.e{background:#fde7e7;color:#8b1a1a}.msg.i{background:#e7f0ff;color:#183a82}
+video{max-width:100%;border-radius:8px;background:#000}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;font-size:13px}.kv b{color:var(--mute);font-weight:500}
+.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+/* job panel */
+#job{background:#fff;border-top:2px solid #101828;display:grid;grid-template-columns:minmax(300px,36%) 1fr;gap:0 16px;padding:10px 18px;height:300px;resize:vertical;overflow:hidden}
+#job.min{height:auto}#job.min .jl{display:none}
+#job .jl{display:flex;flex-direction:column;min-height:0}
+#job .jr{min-height:0;display:flex;flex-direction:column}
+.jt{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.jt b{font-size:14px}
+.prog{height:20px;background:#e6eaf0;border-radius:10px;overflow:hidden;margin:8px 0 4px;position:relative}
+.prog>i{display:block;height:100%;background:linear-gradient(90deg,#2358d6,#4d86ff);width:0;transition:width .5s}
+.prog.done>i{background:var(--ok)}.prog.failed>i,.prog.stopped>i{background:var(--bad)}
+.prog span{position:absolute;inset:0;text-align:center;font-size:12px;line-height:20px;font-weight:600;color:#10203f;mix-blend-mode:normal}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(95px,1fr));gap:4px 10px;font-size:12px;margin:6px 0}
+.stats div b{display:block;font-size:15px}.stats div{color:var(--mute)}
+canvas{width:100%;height:90px;background:#fafbfd;border:1px solid var(--line);border-radius:6px}
+pre#log{flex:1;min-height:0;margin:0;background:#0f172a;color:#d7e0ee;padding:8px 10px;border-radius:7px;overflow:auto;font:12px/1.35 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-all}
+.lt{display:flex;gap:12px;align-items:center;font-size:12px;color:var(--mute);margin-bottom:5px}
+#result{font-size:12px;overflow:auto}
+#result code{background:#eef1f6;padding:1px 5px;border-radius:4px;word-break:break-all}
+.toast{position:fixed;right:16px;top:60px;background:#101828;color:#fff;padding:10px 14px;border-radius:8px;box-shadow:0 4px 18px #0004;z-index:9;max-width:480px;white-space:pre-wrap}
+.toast.e{background:var(--bad)}
+@media(max-width:850px){.row{grid-template-columns:1fr 1fr}#job{grid-template-columns:1fr;height:380px}}
+#t-runs .card{overflow-x:auto}#runs td:last-child{white-space:nowrap}#runs td,#runs th{padding:5px 6px}#runs .btn{padding:4px 9px;font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>G1 23-DoF motion tracking</h1>
+  <span id="host" class="gpu"></span>
+  <span class="sp"></span>
+  <span class="gpu" id="gpu"></span>
+</header>
+<nav id="nav"></nav>
+<main>
+  <!-- 1 MOTION -->
+  <section class="tab" id="t-motion">
+    <div class="card">
+      <h2>1. Upload the pose file</h2>
+      <p class="sub">Committee file (.csv / .npz / .pkl). Or point to a file that is already on this machine.</p>
+      <div class="drop" id="drop">Drop a file here or click to choose<input type="file" id="file" hidden></div>
+      <div class="toolbar" style="margin-top:10px">
+        <input type="text" id="localpath" placeholder="…or a path on this machine, e.g. /data/committee/motion.csv" style="flex:1;min-width:260px">
+        <button class="btn" id="usepath">Use this path</button>
+      </div>
+      <div id="upmsg"></div>
+    </div>
+    <div class="card" id="convcard" style="display:none">
+      <h2>2. Conversion options</h2>
+      <p class="sub">Leave "auto" unless the report below shows a wrong detection. File: <b id="convfile"></b></p>
+      <div class="grid">
+        <label class="f">Motion name<input type="text" id="c-name"></label>
+        <label class="f">Input fps (auto = from file)<input type="text" id="c-fps" placeholder="auto"></label>
+        <label class="f">Quaternion order<select id="c-quat"><option>auto</option><option>wxyz</option><option>xyzw</option></select></label>
+        <label class="f">Low-pass cutoff Hz (0 = off)<input type="text" id="c-cutoff" value="7.0"></label>
+        <label class="f">Pad start (s)<input type="text" id="c-ps" value="1.0"></label>
+        <label class="f">Pad end (s)<input type="text" id="c-pe" value="1.0"></label>
+        <label class="f">Ground fix<select id="c-ground"><option value="percentile">percentile (one shift, keeps jumps)</option><option value="per_frame">per_frame (feet on floor every frame)</option></select></label>
+      </div>
+      <div class="toolbar" style="margin-top:12px"><button class="btn pri" id="convert">Convert and preview</button><span class="sub" style="margin:0">Progress and log are in the panel at the bottom.</span></div>
+    </div>
+    <div class="card" id="reportcard" style="display:none"></div>
+    <div class="card">
+      <h2>Processed motions on this machine</h2>
+      <table><thead><tr><th>name</th><th>frames</th><th>duration</th><th>input fps</th><th>quat</th><th></th></tr></thead><tbody id="motions"></tbody></table>
+    </div>
+  </section>
+
+  <!-- 2 STAGE 1 -->
+  <section class="tab" id="t-stage1">
+    <div class="card">
+      <h2>Stage 1: learn to track the motion</h2>
+      <p class="sub">Default settings are the same as <code>./train_stage1.sh</code>. Yellow rows are changed from the default; only those are sent.</p>
+      <div class="grid">
+        <label class="f">Motion<select id="s1-motion"></select></label>
+        <label class="f">Run name (optional)<input type="text" id="s1-name" placeholder="auto"></label>
+      </div>
+    </div>
+    <div class="card"><div class="toolbar"><input type="text" id="s1-search" placeholder="search settings (key or description)" style="max-width:360px"><span id="s1-count" class="pill mu">0 changed</span><span style="flex:1"></span><button class="btn" id="s1-reset">Reset all</button><button class="btn pri" id="s1-go">Start Stage 1</button></div>
+      <div id="s1-vram" class="sub" style="margin:8px 0 0"></div></div>
+    <div id="form-stage1"></div>
+  </section>
+
+  <!-- 3 STAGE 2 -->
+  <section class="tab" id="t-stage2">
+    <div class="card">
+      <h2>Stage 2: add domain randomization and smoothness</h2>
+      <p class="sub">Pick the Stage-1 checkpoint to continue from. Network/observation settings that must match are copied from that run and locked.</p>
+      <div class="grid">
+        <label class="f">Stage-1 run<select id="s2-run"></select></label>
+        <label class="f">Checkpoint<select id="s2-ck"></select></label>
+        <label class="f">…or paste a checkpoint path<input type="text" id="s2-path" placeholder="/path/to/model_699.pt"></label>
+        <label class="f">Run name (optional)<input type="text" id="s2-name" placeholder="auto"></label>
+      </div>
+      <div id="s2-info" style="margin-top:10px"></div>
+    </div>
+    <div class="card"><div class="toolbar"><input type="text" id="s2-search" placeholder="search settings (key or description)" style="max-width:360px"><span id="s2-count" class="pill mu">0 changed</span><span style="flex:1"></span><button class="btn" id="s2-reset">Reset all</button><button class="btn pri" id="s2-go">Start Stage 2</button></div>
+      <div id="s2-vram" class="sub" style="margin:8px 0 0"></div></div>
+    <div id="form-stage2"></div>
+  </section>
+
+  <!-- 4 RUNS -->
+  <section class="tab" id="t-runs">
+    <div class="card">
+      <div class="toolbar"><h2 style="margin:0">Runs and downloads</h2><span style="flex:1"></span><button class="btn" id="runs-refresh">Refresh</button></div>
+      <p class="sub">"Policy package" = ONNX + metadata + motion + CPU runner (what evaluators need). "Whole run" also holds checkpoints, configs and logs.</p>
+      <table><thead><tr><th>run</th><th>stage</th><th>status</th><th>motion</th><th>envs</th><th>last reward</th><th>checkpoint</th><th>download</th></tr></thead><tbody id="runs"></tbody></table>
+    </div>
+  </section>
+</main>
+
+<!-- JOB PANEL (always visible) -->
+<div id="job">
+  <div class="jl">
+    <div class="jt"><b id="j-title">No job running</b><span id="j-pill" class="pill mu">idle</span><span style="flex:1"></span>
+      <button class="btn danger" id="j-stop" disabled>Stop</button><button class="btn" id="j-min">▾</button></div>
+    <div id="j-phase" class="sub" style="margin:2px 0 0"></div>
+    <div class="prog" id="j-prog"><i></i><span id="j-pct"></span></div>
+    <div class="stats" id="j-stats"></div>
+    <canvas id="chart" width="560" height="90"></canvas>
+    <div id="result"></div>
+  </div>
+  <div class="jr">
+    <div class="lt"><b style="color:var(--ink)">Log</b>
+      <label><input type="checkbox" id="l-compact" checked> compact</label>
+      <label><input type="checkbox" id="l-follow" checked> follow</label>
+      <span style="flex:1"></span><span id="l-file"></span></div>
+    <pre id="log"></pre>
+  </div>
+</div>
+
+<script>
+"use strict";
+const $=s=>document.querySelector(s);
+function h(tag,attrs={},...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(attrs||{})){if(k==='class')e.className=v;else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(v!==false&&v!=null)e.setAttribute(k,v===true?'':v)}for(const k of kids.flat())if(k!=null&&k!==false)e.append(k.nodeType?k:document.createTextNode(String(k)));return e}
+async function api(path,opt={}){const r=await fetch(path,opt);let j;try{j=await r.json()}catch(e){j={error:'bad response from server'}}if(!r.ok||j.error)throw new Error(j.error||r.statusText);return j}
+const post=(p,b)=>api(p,{method:'POST',headers:{'X-Requested-With':'g1web','Content-Type':'application/json'},body:JSON.stringify(b||{})});
+function toast(msg,err){const t=h('div',{class:'toast'+(err?' e':'')},msg);document.body.append(t);setTimeout(()=>t.remove(),err?9000:3500)}
+const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const base=p=>String(p||'').split('/').pop();
+const fmtT=s=>{s=Math.round(s||0);const m=Math.floor(s/60);return m>=60?`${Math.floor(m/60)}h ${m%60}m`:m?`${m}m ${s%60}s`:`${s}s`};
+
+/* ---------------- tabs ---------------- */
+const TABS=[['motion','1 · Motion'],['stage1','2 · Stage 1'],['stage2','3 · Stage 2'],['runs','4 · Runs & downloads']];
+function showTab(id){for(const[t]of TABS){$('#t-'+t).classList.toggle('on',t===id)}[...$('#nav').children].forEach((b,i)=>b.classList.toggle('on',TABS[i][0]===id));location.hash=id;if(id==='runs')loadRuns();if(id==='stage2')fillRunSelect()}
+TABS.forEach(([id,label])=>$('#nav').append(h('button',{onclick:()=>showTab(id)},label)));
+
+/* ---------------- state ---------------- */
+const S={stage1:{schema:null,vals:{},bad:{},locked:{}},stage2:{schema:null,vals:{},bad:{},locked:{}}};
+let STATUS=null,RUNS=[],MOTIONS=[],uploaded=null,GPU=null;
+
+/* ---------------- parameter forms ---------------- */
+function parseText(def,txt){
+  if(Array.isArray(def)){try{const v=JSON.parse(txt);return Array.isArray(v)?[v,true]:[txt,false]}catch(e){return[txt,false]}}
+  if(def===null){const t=txt.trim();if(t==='')return[null,true];try{return[JSON.parse(t),true]}catch(e){return[t,true]}}
+  if(typeof def==='object'){try{return[JSON.parse(txt),true]}catch(e){return[txt,false]}}
+  return[txt,true];
+}
+function showText(def,v){if(typeof def==='string')return v==null?'':String(v);if(v===null)return'';return JSON.stringify(v)}
+function fieldRow(stage,f){
+  const st=S[stage],def=f.default,locked=f.path in st.locked;
+  const row=h('div',{class:'row'+(locked?' locked':''),'data-path':f.path,'data-text':(f.path+' '+f.help).toLowerCase()});
+  const sync=()=>{row.classList.toggle('mod',!eq(st.vals[f.path],def));row.classList.toggle('bad',!!st.bad[f.path]);updateCount(stage)};
+  const set=(v,ok=true)=>{st.vals[f.path]=v;st.bad[f.path]=!ok;sync()};
+  let inp,val=st.vals[f.path];
+  if(typeof def==='boolean'){inp=h('input',{type:'checkbox'});inp.checked=!!val;inp.onchange=()=>set(inp.checked)}
+  else if(f.choices){const ch=f.choices.includes(String(val))?f.choices:[...f.choices,String(val)];inp=h('select',{},ch.map(c=>h('option',{value:c},c)));inp.value=String(val);inp.onchange=()=>set(inp.value)}
+  else if(typeof def==='number'){inp=h('input',{type:'text',value:String(val)});inp.oninput=()=>{const t=inp.value.trim(),n=Number(t);set(n,t!==''&&isFinite(n))}}
+  else{inp=h('input',{type:'text',value:showText(def,val)});inp.oninput=()=>{const[v,ok]=parseText(def,inp.value);set(v,ok)}}
+  if(locked)inp.disabled=true;
+  const rs=h('button',{class:'rs',title:'back to default',onclick:()=>{st.vals[f.path]=JSON.parse(JSON.stringify(def));st.bad[f.path]=false;const nr=fieldRow(stage,f);row.replaceWith(nr);updateCount(stage)}},'reset');
+  row.append(h('div',{class:'k'},(locked?'🔒 ':'')+f.path),h('div',{},inp),h('div',{class:'d'},(f.help||'')+(f.help?'  ':'')+'default: '+showText(def,def)),rs);
+  row.classList.toggle('mod',!eq(val,def));
+  return row;
+}
+function renderForm(stage){
+  const st=S[stage],root=$('#form-'+stage);root.replaceChildren();
+  const groups={};
+  const main=h('div',{class:'card'},h('h2',{},'Main settings'));
+  for(const f of st.schema.fields){
+    if(f.main)main.append(fieldRow(stage,f));
+    else(groups[f.group]=groups[f.group]||[]).push(f);
+  }
+  root.append(main);
+  const order=['training','rewards','domain_randomization','observations','action','timing','sampling','terminations','general'];
+  const names=Object.keys(groups).sort((a,b)=>(order.indexOf(a)<0?99:order.indexOf(a))-(order.indexOf(b)<0?99:order.indexOf(b)));
+  for(const g of names){
+    const d=h('details',{'data-g':g},h('summary',{},h('span',{},g),h('span',{class:'n'},groups[g].length+' settings'),h('span',{class:'c',style:'display:none'},'')));
+    const rows=h('div',{class:'rows'});groups[g].forEach(f=>rows.append(fieldRow(stage,f)));d.append(rows);root.append(d);
+  }
+  updateCount(stage);
+}
+function changes(stage){
+  const st=S[stage],out={};
+  for(const f of st.schema.fields){const v=st.vals[f.path];if(!eq(v,f.default)||f.path in st.locked)out[f.path]=v}
+  return out;
+}
+function updateCount(stage){
+  const st=S[stage];if(!st.schema)return;
+  let n=0;const per={};
+  for(const f of st.schema.fields){if(!eq(st.vals[f.path],f.default)){n++;per[f.group]=(per[f.group]||0)+1}}
+  $('#'+(stage==='stage1'?'s1':'s2')+'-count').textContent=n+' changed';
+  document.querySelectorAll(`#form-${stage} details`).forEach(d=>{const c=d.querySelector('.c'),k=per[d.dataset.g]||0;c.style.display=k?'':'none';c.textContent=k+' changed'});
+  vramHint(stage);
+}
+function vramHint(stage){
+  const st=S[stage],el=$('#'+(stage==='stage1'?'s1':'s2')+'-vram');if(!st.schema)return;
+  const n=Number(st.vals['training.num_envs']);if(!isFinite(n)){el.textContent='';return}
+  const gb=n*0.9/1000,tot=GPU&&GPU[0]?GPU[0].mem_total/1024:null;
+  const dr=stage==='stage2'?' (a bit more with randomization)':'';
+  el.textContent=`${n} environments ≈ ${gb.toFixed(1)} GB of GPU memory${dr}`+(tot?` · this GPU has ${tot.toFixed(0)} GB`:'')+'. Rough estimate from a laptop measurement (0.9 MB per environment); watch the GPU bar on top in the first minute.';
+  el.style.color=tot&&gb>tot*0.92?'var(--bad)':'';
+}
+function wireSearch(stage,box){
+  $(box).oninput=e=>{
+    const q=e.target.value.toLowerCase().trim();
+    document.querySelectorAll(`#form-${stage} .row`).forEach(r=>{r.style.display=!q||r.dataset.text.includes(q)?'':'none'});
+    document.querySelectorAll(`#form-${stage} details`).forEach(d=>{const any=[...d.querySelectorAll('.row')].some(r=>r.style.display!=='none');d.style.display=any?'':'none';if(q)d.open=any});
+  };
+}
+async function loadSchema(stage){
+  const sc=await api('/api/schema?stage='+stage);const st=S[stage];st.schema=sc;st.vals={};st.bad={};
+  for(const f of sc.fields)st.vals[f.path]=JSON.parse(JSON.stringify(f.default));
+  renderForm(stage);
+}
+
+/* ---------------- motion tab ---------------- */
+const drop=$('#drop');
+drop.onclick=()=>$('#file').click();
+drop.ondragover=e=>{e.preventDefault();drop.classList.add('over')};
+drop.ondragleave=()=>drop.classList.remove('over');
+drop.ondrop=e=>{e.preventDefault();drop.classList.remove('over');if(e.dataTransfer.files[0])upload(e.dataTransfer.files[0])};
+$('#file').onchange=e=>{if(e.target.files[0])upload(e.target.files[0])};
+function upload(file){
+  const msg=$('#upmsg');msg.replaceChildren(h('div',{class:'msg i'},'Uploading '+file.name+' …'));
+  const x=new XMLHttpRequest();x.open('POST','/api/upload?name='+encodeURIComponent(file.name));x.setRequestHeader('X-Requested-With','g1web');
+  x.upload.onprogress=e=>{if(e.lengthComputable)msg.firstChild.textContent=`Uploading ${file.name}: ${Math.round(100*e.loaded/e.total)}%`};
+  x.onload=()=>{let j={};try{j=JSON.parse(x.responseText)}catch(e){}if(x.status!==200||j.error){msg.replaceChildren(h('div',{class:'msg e'},'Upload failed: '+(j.error||x.status)));return}
+    msg.replaceChildren(h('div',{class:'msg i'},`Uploaded ${file.name} (${(j.size/1e6).toFixed(2)} MB) to ${j.path}`));setUploaded(j.path)};
+  x.onerror=()=>msg.replaceChildren(h('div',{class:'msg e'},'Upload failed (network)'));
+  x.send(file);
+}
+function setUploaded(path){
+  uploaded=path;$('#convcard').style.display='';$('#convfile').textContent=path;
+  $('#c-name').value=base(path).replace(/\.[^.]+$/,'').replace(/[^\w.-]/g,'_');
+}
+$('#usepath').onclick=()=>{const p=$('#localpath').value.trim();if(!p)return toast('type a path first',true);setUploaded(p);$('#upmsg').replaceChildren(h('div',{class:'msg i'},'Using file on this machine: '+p))};
+$('#convert').onclick=async()=>{
+  try{
+    const body={file:uploaded,name:$('#c-name').value.trim(),fps:$('#c-fps').value.trim(),quat:$('#c-quat').value,cutoff:$('#c-cutoff').value.trim(),pad_start:$('#c-ps').value.trim(),pad_end:$('#c-pe').value.trim(),ground:$('#c-ground').value};
+    await post('/api/convert',body);toast('conversion started, see the panel below');pollNow();
+  }catch(e){toast(e.message,true)}
+};
+async function showReport(name){
+  const m=await api('/api/motion?name='+encodeURIComponent(name));const r=m.report||{};const c=$('#reportcard');c.style.display='';c.replaceChildren();
+  const kv=[['motion',m.name],['frames @50 Hz',r.frames_out],['duration',r.duration_s+' s'],['input fps',`${r.fps_in} (${r.fps_source})`],['quaternion order',r.quat_order],
+    ['ground fix',r.ground?(r.ground.mode||'percentile'):'-'],['lowest foot height (median)',r.ground&&r.ground.median_lowest_foot_m!=null?(r.ground.median_lowest_foot_m*100).toFixed(1)+' cm  (should be ~0 if the feet stay on the floor)':'-'],['standing root height',r.standing_root_z!=null?(+r.standing_root_z).toFixed(3)+' m':'-']];
+  const f=r.feasibility||{};
+  if(f.max_joint_vel!=null)kv.push(['max joint speed',(+f.max_joint_vel).toFixed(1)+' rad/s'],['flight frames (no foot contact)',f.flight_frames],['self-collision frames',f.self_collision_frames]);
+  c.append(h('h2',{},'Motion report: '+m.name),
+    h('div',{style:'display:grid;grid-template-columns:minmax(280px,1fr) minmax(300px,1fr);gap:16px'},
+      h('div',{},h('div',{class:'kv'},kv.flatMap(([k,v])=>[h('b',{},k),h('span',{},String(v))])),
+        ...(r.warnings||[]).map(w=>h('div',{class:'msg w'},'⚠ '+w)),
+        ...(Object.keys(r.clipped_frames_per_joint||{}).length?[h('div',{class:'msg w'},'Clipped to joint limits (frames): '+Object.entries(r.clipped_frames_per_joint).map(([k,v])=>k.replace('_joint','')+' '+v).join(', '))]:[]),
+        h('div',{class:'toolbar',style:'margin-top:10px'},h('button',{class:'btn pri',onclick:()=>{S1motion(m.path);showTab('stage1')}},'Use for Stage 1 →'))),
+      m.video?h('video',{src:m.video,controls:true,loop:true,muted:true,autoplay:true}):h('div',{class:'sub'},'no replay video')));
+  c.append(h('details',{},h('summary',{},'full report (json)'),h('pre',{style:'overflow:auto;font-size:12px'},JSON.stringify(r,null,1))));
+  c.scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+async function loadMotions(){
+  MOTIONS=await api('/api/motions');const tb=$('#motions');tb.replaceChildren();
+  for(const m of MOTIONS)tb.append(h('tr',{},h('td',{},h('b',{},m.name)),h('td',{},m.frames??'-'),h('td',{},m.duration_s!=null?m.duration_s+' s':'-'),h('td',{},m.fps_in??'-'),h('td',{},m.quat_order??'-'),
+    h('td',{},h('button',{class:'btn',onclick:()=>showReport(m.name)},'view'),' ',h('button',{class:'btn',onclick:()=>{S1motion(m.path);showTab('stage1')}},'use for Stage 1'))));
+  if(!MOTIONS.length)tb.append(h('tr',{},h('td',{colspan:6,class:'sub'},'none yet: upload a pose file above')));
+  const sel=$('#s1-motion'),keep=sel.value;sel.replaceChildren(...MOTIONS.map(m=>h('option',{value:m.path},m.name)));if(keep&&MOTIONS.some(m=>m.path===keep))sel.value=keep;
+}
+function S1motion(path){$('#s1-motion').value=path}
+
+/* ---------------- stage 1 / 2 start ---------------- */
+$('#s1-go').onclick=async()=>{
+  const st=S.stage1;if(Object.values(st.bad).some(Boolean))return toast('Fix the red fields first',true);
+  const motion=$('#s1-motion').value;if(!motion)return toast('No processed motion yet. Do tab 1 first.',true);
+  try{await post('/api/stage1',{motion,name:$('#s1-name').value.trim(),params:changes('stage1')});toast('Stage 1 started');pollNow()}catch(e){toast(e.message,true)}
+};
+$('#s2-go').onclick=async()=>{
+  const st=S.stage2;if(Object.values(st.bad).some(Boolean))return toast('Fix the red fields first',true);
+  const ck=currentCkpt();if(!ck)return toast('Choose a Stage-1 checkpoint first',true);
+  try{await post('/api/stage2',{checkpoint:ck,name:$('#s2-name').value.trim(),params:changes('stage2')});toast('Stage 2 started');pollNow()}catch(e){toast(e.message,true)}
+};
+$('#s1-reset').onclick=()=>loadSchema('stage1');
+$('#s2-reset').onclick=async()=>{await loadSchema('stage2');if(currentCkpt())applyCkpt()};
+
+/* ---------------- stage 2 checkpoint chooser ---------------- */
+function currentCkpt(){const p=$('#s2-path').value.trim();if(p)return p;const r=$('#s2-run').value,c=$('#s2-ck').value;return r&&c?r+'/'+c:''}
+function fillRunSelect(){
+  const sel=$('#s2-run'),keep=sel.value;
+  const withCk=RUNS.filter(r=>r.checkpoints.length);
+  sel.replaceChildren(h('option',{value:''},'— choose —'),...withCk.map(r=>h('option',{value:r.path},`${r.name}  [${r.stage||'?'}, ${r.status}]`)));
+  if(keep&&withCk.some(r=>r.path===keep))sel.value=keep;fillCkSelect();
+}
+function fillCkSelect(){
+  const r=RUNS.find(x=>x.path===$('#s2-run').value),sel=$('#s2-ck');sel.replaceChildren(...(r?r.checkpoints.slice().reverse().map(c=>h('option',{value:c},c)):[]));
+}
+$('#s2-run').onchange=()=>{$('#s2-path').value='';fillCkSelect();applyCkpt()};
+$('#s2-ck').onchange=()=>{$('#s2-path').value='';applyCkpt()};
+$('#s2-path').onchange=()=>applyCkpt();
+async function applyCkpt(){
+  const info=$('#s2-info'),p=currentCkpt(),st=S.stage2;info.replaceChildren();st.locked={};
+  if(!p){renderForm('stage2');return}
+  try{
+    const c=await api('/api/ckpt?path='+encodeURIComponent(p));
+    st.locked=c.locked||{};
+    for(const[k,v]of Object.entries(st.locked))st.vals[k]=v;
+    info.append(h('div',{class:'msg i'},`Continues from iteration ${c.iteration} · motion: ${c.motion||'?'} · run: ${base(c.run)}`+(Object.keys(c.locked).length?` · ${Object.keys(c.locked).length} settings locked to match the checkpoint`:'')),
+      ...(c.note?[h('div',{class:'msg w'},c.note)]:[]));
+    renderForm('stage2');
+  }catch(e){info.append(h('div',{class:'msg e'},e.message));renderForm('stage2')}
+}
+
+/* ---------------- runs tab ---------------- */
+async function loadRuns(){
+  RUNS=await api('/api/runs');const tb=$('#runs');tb.replaceChildren();
+  for(const r of RUNS){
+    const sel=h('select',{style:'width:auto;max-width:120px'},r.checkpoints.slice().reverse().map(c=>h('option',{value:c},c)));
+    const dl=(what,extra)=>`/api/download?what=${what}&run=${encodeURIComponent(r.name)}${extra||''}`;
+    const pill=h('span',{class:'pill '+({completed:'ok',running:'run',interrupted:'warn',failed:'bad'}[r.status]||'mu')},r.status);
+    tb.append(h('tr',{},h('td',{},h('b',{},r.name),r.eval?h('div',{class:'sub',style:'margin:0'},'eval: '+Object.entries(r.eval).filter(([k,v])=>/success/.test(k)&&typeof v==='number').map(([k,v])=>k.replace('success_','')+' '+(v<=1?(v*100).toFixed(0)+'%':v)).join(' · ')):null),h('td',{},r.stage||'-'),h('td',{},pill),h('td',{},r.motion||'-'),h('td',{},r.num_envs??'-'),
+      h('td',{},r.last_reward!=null&&isFinite(r.last_reward)?r.last_reward.toFixed(2):'-'),h('td',{},r.checkpoints.length?sel:'-'),
+      h('td',{},r.checkpoints.length?[h('button',{class:'btn',onclick:()=>{location.href=dl('package','&ckpt='+encodeURIComponent(sel.value))}},'⬇ policy package')]:'',' ',
+        h('button',{class:'btn',onclick:()=>{location.href=dl('run')}},'⬇ whole run'),' ',
+        r.checkpoints.length?h('button',{class:'btn',onclick:()=>{$('#s2-path').value='';fillRunSelect();$('#s2-run').value=r.path;fillCkSelect();$('#s2-ck').value=sel.value;showTab('stage2');applyCkpt()}},'use for Stage 2 →'):'')));
+  }
+  if(!RUNS.length)tb.append(h('tr',{},h('td',{colspan:8,class:'sub'},'no runs yet')));
+  fillRunSelect();
+}
+$('#runs-refresh').onclick=loadRuns;
+
+/* ---------------- job panel ---------------- */
+let logOff=0,logJob=0,logLines=[],logPart='',logDirty=false,prevStatus=null,prevJob=0;
+const KEEP=/Learning iteration|Mean reward|Mean episode length|^\s*\[|^\$|^=|STAGE|Error|Traceback|WARNING|Warning:|FAILED|^\s+(run folder|last checkpoint|policy|package|training log|next|eval)|MOTION|\[\s*[\d.]+s\]|done|replay|ctrl-c|Ctrl-C/;
+function renderLog(){
+  const compact=$('#l-compact').checked,pre=$('#log');
+  const lines=compact?logLines.filter(l=>KEEP.test(l)):logLines;
+  pre.textContent=lines.slice(-1500).join('\n');
+  if($('#l-follow').checked)pre.scrollTop=pre.scrollHeight;
+}
+$('#l-compact').onchange=renderLog;
+async function pollLog(){
+  if(!STATUS||!STATUS.job.id)return;
+  if(STATUS.job.id!==logJob){logJob=STATUS.job.id;logOff=0;logLines=[];logPart='';logDirty=true}
+  try{
+    const r=await api('/api/log?offset='+logOff);
+    if(r.text){const t=logPart+r.text;const parts=t.split('\n');logPart=parts.pop();
+      for(const p of parts){const segs=p.split('\r');logLines.push(segs[segs.length-1])}
+      if(logLines.length>6000)logLines=logLines.slice(-4000);logDirty=true}
+    logOff=r.offset;$('#l-file').textContent=r.file?base(r.file):'';
+  }catch(e){}
+  if(logDirty){renderLog();logDirty=false}
+}
+function drawChart(series){
+  const cv=$('#chart'),ctx=cv.getContext('2d'),W=cv.width=cv.clientWidth*2,H=cv.height=cv.clientHeight*2;ctx.clearRect(0,0,W,H);
+  if(series.length<2){ctx.fillStyle='#98a2b3';ctx.font='22px system-ui';ctx.fillText('reward curve appears after a few iterations',16,H/2);return}
+  const line=(idx,color)=>{const xs=series.map(s=>s[0]),ys=series.map(s=>s[idx]);const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+    ctx.strokeStyle=color;ctx.lineWidth=2.5;ctx.beginPath();series.forEach((s,i)=>{const x=10+(W-20)*(x1===x0?0:(s[0]-x0)/(x1-x0)),y=H-10-(H-20)*(y1===y0?.5:(s[idx]-y0)/(y1-y0));i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke();return[y0,y1]};
+  line(2,'#b7c0cf');const[a,b]=line(1,'#2358d6');
+  ctx.fillStyle='#2358d6';ctx.font='20px system-ui';ctx.fillText(`mean reward ${series[series.length-1][1].toFixed(2)}  (min ${a.toFixed(1)}, max ${b.toFixed(1)})`,14,24);
+  ctx.fillStyle='#8a94a6';ctx.fillText('episode length (grey)',W-230,24);
+}
+function renderJob(){
+  const j=STATUS.job,pill=$('#j-pill');
+  $('#j-title').textContent=j.id?j.title:'No job running';
+  pill.textContent=j.status;pill.className='pill '+({running:'run',done:'ok',failed:'bad',stopped:'warn'}[j.status]||'mu');
+  $('#j-stop').disabled=j.status!=='running';
+  $('#j-phase').textContent=j.id?(j.phase||''):'Start a conversion or a training run from the tabs above.';
+  const pr=$('#j-prog');pr.className='prog '+(j.status==='done'?'done':j.status==='failed'?'failed':j.status==='stopped'?'stopped':'');
+  pr.firstElementChild.style.width=(j.id?j.pct:0)+'%';
+  $('#j-pct').textContent=!j.id?'':(j.total&&j.it!=null?`iteration ${j.it} / ${j.total}  ·  ${j.pct.toFixed(0)}%`:(j.status==='running'?'working…':j.status));
+  const st=[['elapsed',fmtT(j.elapsed)],['ETA',j.eta||'-'],['mean reward',j.reward!=null?j.reward.toFixed(2):'-'],['episode length',j.ep_len!=null?j.ep_len.toFixed(0):'-'],['steps/s',j.steps_s??'-']];
+  $('#j-stats').replaceChildren(...st.map(([k,v])=>h('div',{},h('b',{},v),k)));
+  drawChart(j.series||[]);
+  const r=j.result||{},res=$('#result');res.replaceChildren();
+  if(j.status==='failed')res.append(h('div',{class:'msg e'},'The job failed. Read the last lines of the log; nothing was changed in your other runs.'));
+  if(j.status==='stopped')res.append(h('div',{class:'msg w'},'Stopped by you. Checkpoints saved so far are kept.'));
+  if(r.run_dir_final){
+    const run=base(r.run_dir_final),ck=base(r.checkpoint||'');
+    res.append(h('div',{class:'kv'},h('b',{},'run folder'),h('code',{},r.run_dir_final),h('b',{},'last checkpoint'),h('code',{},r.checkpoint||'-'),h('b',{},'policy (ONNX)'),h('code',{},r.onnx||'-'),h('b',{},'package folder'),h('code',{},r.package||'-')),
+      h('div',{class:'toolbar',style:'margin-top:6px'},
+        h('a',{href:`/api/download?what=package&run=${encodeURIComponent(run)}&ckpt=${encodeURIComponent(ck)}`},h('button',{class:'btn pri'},'⬇ Download policy package')),
+        h('a',{href:`/api/download?what=run&run=${encodeURIComponent(run)}`},h('button',{class:'btn'},'⬇ Download whole run')),
+        j.kind==='stage1'?h('button',{class:'btn',onclick:()=>{$('#s2-path').value=r.checkpoint;showTab('stage2');applyCkpt()}},'Continue with Stage 2 →'):null));
+  }
+  if(j.kind==='convert'&&j.status==='done'&&j.motion&&!res.querySelector('.kv')){res.append(h('div',{class:'msg i'},'Motion ready: '+j.motion))}
+  document.title=(j.status==='running'?`${j.pct.toFixed(0)}% `:'')+'G1 motion tracking';
+}
+async function pollStatus(){
+  try{
+    STATUS=await api('/api/status');GPU=STATUS.gpu;renderJob();
+    $('#host').textContent=STATUS.host;
+    const g=STATUS.gpu&&STATUS.gpu[0];
+    $('#gpu').replaceChildren(...(g?[h('span',{},`${g.name}  ${(g.mem_used/1024).toFixed(1)} / ${(g.mem_total/1024).toFixed(1)} GB  ·  ${g.util}% busy`),h('div',{class:'bar'},h('i',{style:`width:${100*g.mem_used/g.mem_total}%`}))]:[h('span',{},'no GPU info')]));
+    const j=STATUS.job;
+    if(prevJob&&prevStatus==='running'&&j.status!=='running'&&j.id===prevJob){onFinished(j)}
+    prevStatus=j.status;prevJob=j.id;
+  }catch(e){$('#gpu').textContent='server not reachable…'}
+}
+async function onFinished(j){
+  toast(`${j.title}: ${j.status}`,j.status==='failed');
+  await loadMotions();await loadRuns();
+  if(j.kind==='convert'&&j.status==='done'&&j.motion){await showReport(base(j.motion).replace(/\.npz$/,''));$('#s1-motion').value=j.motion}
+}
+function pollNow(){pollStatus().then(pollLog)}
+$('#j-stop').onclick=async()=>{if(confirm('Stop the running job? Checkpoints saved so far are kept.')){try{await post('/api/stop');pollNow()}catch(e){toast(e.message,true)}}};
+$('#j-min').onclick=()=>{const j=$('#job');j.classList.toggle('min');$('#j-min').textContent=j.classList.contains('min')?'▴':'▾'};
+
+/* ---------------- boot ---------------- */
+(async()=>{
+  const tab=(location.hash||'#motion').slice(1);
+  await pollStatus();
+  await Promise.all([loadSchema('stage1'),loadSchema('stage2'),loadMotions(),loadRuns()]);
+  wireSearch('stage1','#s1-search');wireSearch('stage2','#s2-search');
+  showTab(TABS.some(t=>t[0]===tab)?tab:'motion');
+  if(STATUS.job.id&&STATUS.job.status==='running')toast('A job is already running on this machine; showing it in the panel below');
+  setInterval(pollStatus,1500);setInterval(pollLog,1000);pollLog();
+})();
+</script>
+</body>
+</html>

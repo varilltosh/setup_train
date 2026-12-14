@@ -7,7 +7,7 @@
 Outputs in OUTDIR: NAME.csv (root xyz, quat xyzw, 23 joints @50Hz; same layout as the repo's csv_to_npz),
 NAME.npz (via the repo's own converter, i.e. identical FK), NAME.report.json.
 """
-import argparse, json, shutil, subprocess, sys
+import argparse, json, shutil, subprocess, sys, time
 from pathlib import Path
 
 import numpy as np
@@ -157,12 +157,14 @@ def self_collision_frames(fk, root_pos, rot, q):
 
 def com_outside_support(com, pts, ground, fs, margin=0.0):
     from scipy.spatial import ConvexHull
-    T = len(com); out = np.zeros(T, bool); flight = np.zeros(T, bool)
+    T = len(com); out = np.zeros(T, bool); flight = np.zeros(T, bool); sparse = np.zeros(T, bool)
     for t in range(T):
         contact = pts[t, :, 2] < ground + 0.02
         P = pts[t, contact, :2]
+        if len(P) == 0:
+            flight[t] = True; continue           # no foot point within 2 cm of the ground: real flight phase
         if len(P) < 3:
-            flight[t] = True; continue
+            sparse[t] = True; continue           # tilted/one-edge stance: too few points for a support polygon, CoM check skipped
         try:
             h = ConvexHull(P)
         except Exception:
@@ -175,13 +177,17 @@ def com_outside_support(com, pts, ground, fs, margin=0.0):
         if not v and start is not None:
             if (t - start) / fs > 0.2: segs.append((start / fs, t / fs))
             start = None
-    return segs, int(flight.sum())
+    return segs, int(flight.sum()), int(sparse.sum())
 
 
 # ---------------------------------------------------------------- main pipeline
 def process(path, name, fps=None, quat_order="auto", cutoff=7.0, pad_start=1.0, pad_end=1.0,
-            fk=None, log=print):
+            fk=None, log=print, ground_mode="percentile"):
+    _t0 = time.time()
+    _step = lambda msg: log(f"  [{time.time() - _t0:5.1f}s] {msg}")
+    _step("building robot model (first call imports mjlab, can take 10-30 s)")
     fk = fk or get_fk()
+    _step("model ready")
     rep = dict(input=str(path), name=name, warnings=[])
     raw = read_any(path)
     for n in raw.notes: log("  [detect]", n)
@@ -243,12 +249,13 @@ def process(path, name, fps=None, quat_order="auto", cutoff=7.0, pad_start=1.0, 
     rot = smooth_rot(rot, cutoff, OUT_FPS) if has_root else rot
     q, _ = clip_log(q, "post-smooth")
 
+    _step(f"resampled/smoothed {len(q)} frames; ground fix: forward kinematics on every frame (CPU)")
     # ground fix (FK)
     foot_lo, com, pts, left, right = fk_pass(fk, root_pos, rot, q)
     h = foot_lo.min(1)
     ground = float(np.percentile(h, 2))
-    if not has_root:
-        root_pos[:, 2] += (0.002 - h)       # per-frame: lowest foot sits at +2 mm
+    if not has_root or ground_mode == "per_frame":
+        root_pos[:, 2] += (0.002 - h)       # per-frame: lowest foot sits at +2 mm (removes real jumps/flight phases!)
         root_pos[:, 2] = lowpass(root_pos[:, 2:3], cutoff, OUT_FPS)[:, 0]
     else:
         root_pos[:, 2] -= (ground - 0.002)
@@ -256,7 +263,9 @@ def process(path, name, fps=None, quat_order="auto", cutoff=7.0, pad_start=1.0, 
     h = foot_lo.min(1); ground = 0.002 if has_root else float(np.percentile(h, 2))
     if h.max() - h.min() > 0.15 and has_root:
         pass
-    rep["ground"] = dict(shift_applied=True, lowest_foot_min=float(h.min()), p2=float(np.percentile(h, 2)),
+    med = float(np.median(h))
+    rep["ground"] = dict(mode="per_frame" if (not has_root or ground_mode == "per_frame") else "percentile",
+                         median_lowest_foot_m=med, fraction_frames_lowest_foot_within_2cm=float((h < 0.022).mean()), shift_applied=True, lowest_foot_min=float(h.min()), p2=float(np.percentile(h, 2)),
                          max_foot_height=float(h.max()))
     # foot skate (reported only; correcting it needs IK which we deliberately do not do)
     skate = {}
@@ -269,6 +278,7 @@ def process(path, name, fps=None, quat_order="auto", cutoff=7.0, pad_start=1.0, 
                            p95_slide_mps=float(np.percentile(v[c], 95)) if c.any() else 0.0)
     rep["foot_skate"] = skate
 
+    _step("feasibility: joint velocities, center-of-mass support, self-collision (CPU, slowest part)")
     # feasibility
     from src.assets.robots.unitree_g1 import g1_23dof_constants as C
     vlim = np.array([C.ACTUATOR_7520_22.velocity_limit if ("hip_roll" in n or "knee" in n) else
@@ -278,17 +288,22 @@ def process(path, name, fps=None, quat_order="auto", cutoff=7.0, pad_start=1.0, 
     over = {JOINT_NAMES_23[j]: dict(max=float(np.abs(jv[:, j]).max()), limit=float(vlim[j]),
                                     frames_over=int((np.abs(jv[:, j]) > vlim[j]).sum()))
             for j in range(23) if (np.abs(jv[:, j]) > vlim[j]).any()}
-    segs, nflight = com_outside_support(com, pts, 0.002, OUT_FPS)
+    segs, nflight, nsparse = com_outside_support(com, pts, 0.002, OUT_FPS)
     sc = self_collision_frames(fk, root_pos, rot, q)
     pv = np.linalg.norm(np.gradient(root_pos, 1 / OUT_FPS, axis=0), axis=1)
     rep["feasibility"] = dict(joint_vel_over_limit=over, max_joint_vel=float(np.abs(jv).max()),
                               max_root_speed=float(pv.max()), com_outside_support_segments_s=segs,
-                              flight_frames=nflight, self_collision_frames=len(sc),
+                              flight_frames=nflight, frames_without_support_polygon=nsparse, self_collision_frames=len(sc),
                               self_collision_frame_idx_head=sc[:20])
+    if has_root and ground_mode != "per_frame" and med > 0.03:
+        rep["warnings"].append(f"FLOATING: after the ground fix the lowest foot is {med * 100:.1f} cm above the floor in the median frame "
+                               f"(within 2 cm in only {100 * float((h < 0.022).mean()):.0f}% of frames). The root height in the file does not match this robot's legs. "
+                               "If the feet should stay on the ground, re-run with --ground per_frame (puts the lowest foot on the floor every frame; also removes real jumps).")
     if over: rep["warnings"].append(f"joint velocity above actuator limit: {list(over)}")
     if segs: rep["warnings"].append(f"CoM outside support > 0.2 s in {len(segs)} segment(s): {segs[:5]}")
     if sc: rep["warnings"].append(f"{len(sc)} frames with self-collision penetration")
 
+    _step("feasibility done; adding start/end padding")
     # padding
     z_stand = fk.default_root_z
     fk.set_state([0, 0, z_stand], [1, 0, 0, 0], fk.default_joint_pos)
@@ -323,6 +338,7 @@ def run_converter(csv_path, name, outdir):
     ur = ROOT / "third_party" / "unitree_rl_mjlab"
     cmd = [sys.executable, str(ur / "scripts" / "csv_to_npz.py"), "--robot", "g1_23dof", "--input-file", str(csv_path),
            "--output-name", name, "--input-fps", "50", "--output-fps", "50"]
+    print("  running repo converter csv_to_npz on GPU (first run in a fresh machine compiles GPU kernels: can take 1-3 min)", flush=True)
     r = subprocess.run(cmd, cwd=ur, capture_output=True, text=True)
     if r.returncode != 0:
         raise RuntimeError("csv_to_npz failed:\n" + r.stdout[-1500:] + r.stderr[-2500:])
@@ -338,6 +354,8 @@ def main():
     ap.add_argument("--quat-order", choices=["auto", "xyzw", "wxyz"], default="auto")
     ap.add_argument("--cutoff", type=float, default=7.0, help="Butterworth low-pass Hz (0 = off)")
     ap.add_argument("--pad-start", type=float, default=1.0); ap.add_argument("--pad-end", type=float, default=1.0)
+    ap.add_argument("--ground", choices=["percentile", "per_frame"], default="percentile",
+                    help="percentile: one constant height shift (keeps real jumps). per_frame: lowest foot on the floor in every frame")
     ap.add_argument("--no-npz", action="store_true"); ap.add_argument("--outdir", default=str(ROOT / "motions" / "processed"))
     ap.add_argument("--config", help="experiment yaml: takes motions.loader.* (cutoff_hz, pad_*_s, fps, quat_order) unless given on the CLI")
     a = ap.parse_args()
@@ -352,7 +370,7 @@ def main():
     name = a.name or Path(a.input).stem
     Path(a.outdir).mkdir(parents=True, exist_ok=True)
     print(f"== loading {a.input}")
-    res = process(a.input, name, a.fps, a.quat_order, a.cutoff, a.pad_start, a.pad_end)
+    res = process(a.input, name, a.fps, a.quat_order, a.cutoff, a.pad_start, a.pad_end, ground_mode=a.ground)
     csv_path = Path(a.outdir) / f"{name}.csv"; write_csv(csv_path, res)
     rep = res["report"]
     if not a.no_npz:

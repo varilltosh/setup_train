@@ -20,7 +20,7 @@ motions:
     quat_order: auto             # auto | xyzw | wxyz
 
 training:
-  num_envs: 4096                 # parallel envs (laptop 8 GB: use <=1024)
+  num_envs: 4096                 # parallel envs; GPU memory ~0.9 MB per env (8 GB laptop: <=8192, 24 GB RTX 4090: ~20000)
   max_iterations: 30000          # PPO iterations (this repo default 30001)
   seed: 1
   num_steps_per_env: 24          # rollout length

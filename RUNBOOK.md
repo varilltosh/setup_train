@@ -13,6 +13,19 @@ git clone <repo url> setup_train && cd setup_train
 * Loader options for stage 1: `--fps:30 --quat:wxyz --cutoff:7`. A `pose:` that is already a processed `.npz` is used as is.
 * `config:` picks the "behind" defaults file (default stage 1: `configs/experiments/stage1_default.yaml`, stage 2: `configs/experiments/stage2_robust.yaml`).
 * Ctrl-C stops cleanly and still prints the result paths. Stage 2 continues the iteration count of stage 1 (model_699 -> model_700…).
+### Optional: web page instead of typing commands
+```bash
+./web.sh                       # then open http://127.0.0.1:8000  (training logs also print in this terminal)
+```
+Tabs: **1 Motion** (upload the pose file or give a path on the VM, conversion options, report + replay video) ->
+**2 Stage 1** (every config key as a form, defaults from the config files, changed rows are yellow, only those are sent) ->
+**3 Stage 2** (pick a Stage-1 checkpoint; settings that must match it are locked) -> **4 Runs & downloads** (policy package / whole run as zip).
+The bottom panel always shows the running job: progress bar, ETA, reward curve, log, Stop button (= Ctrl-C, checkpoints are kept).
+One job at a time. It only calls the same scripts as the commands above, so the command line keeps working.
+On a VM that you reach over SSH: `ssh -L 8000:localhost:8000 <vm>` on your laptop, then open http://localhost:8000.
+`./web.sh --host 0.0.0.0` exposes it to the network **without a login**: only on a trusted network.
+Motion option `--ground:per_frame` (also on the Motion tab) puts the lowest foot on the floor in every frame. Use it when the report says FLOATING; it also removes real jumps.
+
 * `runs/LATEST_STAGE1.txt` / `LATEST_STAGE2.txt` hold the last result paths. Evaluate: `scripts/eval.sh <run folder> model_N.pt --episodes 200`.
 
 Deadlines (Bangkok): announce **Dec 15 10:00** · preliminary **Dec 16 12:00** · final **Dec 18 09:00**.
@@ -103,7 +116,7 @@ Test any ONNX on the committee's own MJCF: `python deploy/mujoco_runner.py --onn
 | `motions.loader.pad_end_s` | `1.0` | hold last frame |
 | `motions.loader.fps` | `null` | force input fps (null = file value / inference) |
 | `motions.loader.quat_order` | `auto` | auto / xyzw / wxyz |
-| `training.num_envs` | `4096` | parallel envs (laptop 8 GB: use <=1024) |
+| `training.num_envs` | `4096` | parallel envs; GPU memory ~0.9 MB per env (8 GB laptop: <=8192, 24 GB RTX 4090: ~20000) |
 | `training.max_iterations` | `30000` | PPO iterations (this repo default 30001) |
 | `training.seed` | `1` |  |
 | `training.num_steps_per_env` | `24` | rollout length |

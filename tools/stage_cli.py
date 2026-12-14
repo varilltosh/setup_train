@@ -7,7 +7,7 @@
 Argument forms accepted: --key:value  --key=value  key:value   (values are YAML: 500, 1e-4, true, [0.3,1.6])
 Shortcuts: iters -> training.max_iterations, envs -> training.num_envs, seed -> training.seed, save -> training.save_interval,
            lr -> training.learning_rate, name -> name, config -> experiment yaml with the defaults ("behind" config)
-Motion loader options (stage 1): fps, quat (xyzw|wxyz), cutoff, pad_start, pad_end
+Motion loader options (stage 1): fps, quat (xyzw|wxyz), cutoff, pad_start, pad_end, ground (percentile|per_frame)
 """
 import json, os, re, signal, socket, subprocess, sys, time
 from datetime import datetime
@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PY = sys.executable
 SHORT = {"iters": "training.max_iterations", "envs": "training.num_envs", "seed": "training.seed", "save": "training.save_interval",
          "lr": "training.learning_rate", "name": "name"}
-LOADER = {"fps": "--fps", "quat": "--quat-order", "cutoff": "--cutoff", "pad_start": "--pad-start", "pad_end": "--pad-end"}
+LOADER = {"fps": "--fps", "quat": "--quat-order", "cutoff": "--cutoff", "pad_start": "--pad-start", "pad_end": "--pad-end", "ground": "--ground"}
 DEFAULT_CFG = {"stage1": "configs/experiments/stage1_default.yaml", "stage2": "configs/experiments/stage2_robust.yaml"}
 
 
@@ -90,32 +90,47 @@ def finish(stage, run_dir, rc, t0):
     return 0 if ck is not None else 1
 
 
+def convert_pose(pose, a):
+    """Convert a raw pose file into motions/processed/<name>.npz (+csv, mp4, report). Pops loader keys out of `a`."""
+    loader_args = []
+    for k, flag in LOADER.items():
+        if k in a: loader_args += [flag, a.pop(k)]
+    if is_processed_npz(pose):
+        banner(f"motion already processed: {pose}")
+        return pose
+    stem = re.sub(r"[^\w.-]", "_", a.pop("motion_name", pose.stem))
+    banner(f"converting pose file {pose}")
+    if run([PY, ROOT / "tools/load_motion.py", pose, "--name", stem, *loader_args]) != 0:
+        sys.exit("motion conversion FAILED (see error above). Fix with e.g. --fps:30 --quat:wxyz")
+    motion = ROOT / "motions/processed" / f"{stem}.npz"
+    run([PY, ROOT / "tools/replay_kinematic.py", motion.with_suffix(".csv"), "--out", motion.with_suffix(".mp4"), "--max-seconds", "30"])
+    print(f"  replay video: {motion.with_suffix('.mp4')}")
+    print(f"MOTION_READY: {motion}", flush=True)
+    return motion
+
+
 def main():
     stage = sys.argv[1]
     a = parse(sys.argv[2:])
     t0 = time.time()
-    cfg_path = ROOT / a.pop("config", DEFAULT_CFG[stage])
+    cfg_path = ROOT / a.pop("config", DEFAULT_CFG.get(stage, ""))
     host = socket.gethostname().split(".")[0]
     ts = datetime.now().strftime("%Y%m%d-%H%M%S")
     sets = []
+
+    if stage == "convert":
+        if "pose" not in a: sys.exit("missing pose:<path to motion file>")
+        pose = Path(a.pop("pose")).expanduser().resolve()
+        if not pose.exists(): sys.exit(f"pose file not found: {pose}")
+        if "name" in a: a["motion_name"] = a.pop("name")
+        convert_pose(pose, a)
+        sys.exit(0)
 
     if stage == "stage1":
         if "pose" not in a: sys.exit("missing pose:<path to motion file>   e.g. ./train_stage1.sh pose:/data/motion.csv")
         pose = Path(a.pop("pose")).expanduser().resolve()
         if not pose.exists(): sys.exit(f"pose file not found: {pose}")
-        loader_args = []
-        for k, flag in LOADER.items():
-            if k in a: loader_args += [flag, a.pop(k)]
-        if is_processed_npz(pose):
-            motion = pose; banner(f"STAGE 1 | motion already processed: {motion}")
-        else:
-            stem = re.sub(r"[^\w.-]", "_", pose.stem)
-            banner(f"STAGE 1 | step 1/3: converting pose file {pose}")
-            if run([PY, ROOT / "tools/load_motion.py", pose, "--name", stem, *loader_args]) != 0:
-                sys.exit("motion conversion FAILED (see error above). Fix with e.g. --fps:30 --quat:wxyz")
-            motion = ROOT / "motions/processed" / f"{stem}.npz"
-            run([PY, ROOT / "tools/replay_kinematic.py", motion.with_suffix(".csv"), "--out", motion.with_suffix(".mp4"), "--max-seconds", "30"])
-            print(f"  replay video: {motion.with_suffix('.mp4')}")
+        motion = convert_pose(pose, a)
         name = a.pop("name", f"s1_{motion.stem}")
     else:
         if "ch" not in a: sys.exit("missing ch:<stage-1 checkpoint .pt or run folder>   e.g. ./train_stage2.sh ch:runs/s1_x/model_699.pt")
