@@ -1,5 +1,20 @@
 # RUNBOOK — G1 23-DoF motion tracking (Bangkok, Dec 15–18 2026)
 
+## QUICK START (the whole day in 4 commands)
+```bash
+git clone <repo url> setup_train && cd setup_train
+./setup.sh                                                   # 1. install + smoke tests + unit tests -> "SETUP OK"
+./train_stage1.sh pose:/path/to/committee_motion.csv --iters:3000 --envs:8192
+#    -> prints STAGE1 RESULT: run folder, last checkpoint, packaged ONNX, and the exact stage-2 command
+./train_stage2.sh ch:runs/<stage1 run>/model_N.pt --iters:2000 --envs:8192
+#    -> prints STAGE2 RESULT (wide domain randomization + smoothness; defaults in configs/presets/stage2.yaml)
+```
+* Any config key can be appended as `--key:value`, e.g. `--rewards.action_rate_l2.weight:-0.2 --training.seed:2` (see §7). Shortcuts: `iters envs seed save lr name config`.
+* Loader options for stage 1: `--fps:30 --quat:wxyz --cutoff:7`. A `pose:` that is already a processed `.npz` is used as is.
+* `config:` picks the "behind" defaults file (default stage 1: `configs/experiments/stage1_default.yaml`, stage 2: `configs/experiments/stage2_robust.yaml`).
+* Ctrl-C stops cleanly and still prints the result paths. Stage 2 continues the iteration count of stage 1 (model_699 -> model_700…).
+* `runs/LATEST_STAGE1.txt` / `LATEST_STAGE2.txt` hold the last result paths. Evaluate: `scripts/eval.sh <run folder> model_N.pt --episodes 200`.
+
 Deadlines (Bangkok): announce **Dec 15 10:00** · preliminary **Dec 16 12:00** · final **Dec 18 09:00**.
 Everything below is tested on the dev laptop (RTX 4060 8 GB). **Re-measure speed on the first 4090 VM.**
 

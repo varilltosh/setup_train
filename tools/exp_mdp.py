@@ -52,12 +52,15 @@ def foot_slip(env, height_thresh: float = 0.07, body_names=("left_ankle_roll_lin
 
 
 # ------------------------------------------------------------------ ramped domain randomization
+RAMP_T0 = {"steps": 0}   # set to the restored common_step_counter after a checkpoint load (see train_exp.py)
+
+
 def make_ramped(fn, nominal: dict, ramp_env_steps: int):
     """Wrap a dr.* event so range kwargs in `nominal` move linearly nominal -> target over `ramp_env_steps`.
     Copies the model_fields/recompute attributes mjlab uses to allocate per-world memory."""
 
     def wrapped(env, env_ids, **kw):
-        s = 1.0 if ramp_env_steps <= 0 else min(1.0, env.common_step_counter / ramp_env_steps)
+        s = 1.0 if ramp_env_steps <= 0 else min(1.0, max(0, env.common_step_counter - RAMP_T0["steps"]) / ramp_env_steps)
         for k, nom in nominal.items():
             lo, hi = kw[k]
             kw[k] = (nom[0] + (lo - nom[0]) * s, nom[1] + (hi - nom[1]) * s)

@@ -105,5 +105,7 @@ echo "== [6/6] lock + smoke"
 { for r in unitree_rl_mjlab unitree_mujoco unitree_ros; do echo "# $r $(git -C third_party/$r rev-parse HEAD 2>/dev/null)"; done; pip freeze 2>/dev/null; } > requirements.lock
 source env.sh
 bash scripts/smoke_test.sh
+echo "== unit tests"
+python -m pytest tests -q
 tick
 echo "SETUP OK  (full log: $ROOT/setup.log)"

@@ -6,7 +6,7 @@ training:
   init_noise_std: 0.5
 observations:
   history_length: 0
-  critic_dr_params: true
+  critic_dr_params: false        # must equal the stage-1 run's value, or the checkpoint cannot be loaded
   delay_steps: [0, 1]
   noise: {enabled: true}
 action:

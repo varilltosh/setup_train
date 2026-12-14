@@ -53,6 +53,20 @@ def main():
     if not motion.is_file():
         sys.exit(f"motion file not found: {motion}")
     resume = expcfg.resolve_resume(cfg)
+    if resume is not None:
+        src_cfg = resume.parent / "resolved_config.yaml"
+        if src_cfg.exists():
+            src = yaml.safe_load(open(src_cfg))
+            must = [("observations", "history_length"), ("observations", "critic_dr_params"), ("observations", "actor_privileged"),
+                    ("training", "actor_hidden"), ("training", "critic_hidden"), ("training", "activation"), ("task",)]
+            bad = []
+            for k in must:
+                a_, b_ = src, cfg
+                for kk in k: a_, b_ = a_[kk], b_[kk]
+                if a_ != b_: bad.append(f"{'.'.join(k)}: checkpoint run={a_} vs this run={b_}")
+            if bad:
+                sys.exit("cannot start from this checkpoint, network/observation shape differs:\n  " + "\n  ".join(bad)
+                         + "\n  -> set these keys to the checkpoint run's values (e.g. --observations.history_length:0)")
 
     ts = datetime.now().strftime("%Y%m%d-%H%M%S")
     run_dir = Path(a.run_dir) if a.run_dir else ROOT / "runs" / f"{cfg['name']}_{a.machine}_{ts}"
@@ -87,6 +101,16 @@ def main():
     if a.dry_run:
         print("[exp] dry-run OK (config resolved, mjlab cfg built)"); return
 
+    if resume is not None:   # loading restores common_step_counter; anchor the DR ramp at the start of THIS run
+        from mjlab.rl.runner import MjlabOnPolicyRunner
+        from tools import exp_mdp
+        _orig_load = MjlabOnPolicyRunner.load
+        def _load(self, *args, **kw):
+            out = _orig_load(self, *args, **kw)
+            exp_mdp.RAMP_T0["steps"] = int(self.env.unwrapped.common_step_counter)
+            print(f"[exp] loaded {resume.name}; DR ramp anchored at step {exp_mdp.RAMP_T0['steps']}")
+            return out
+        MjlabOnPolicyRunner.load = _load
     t0 = time.time(); status = "completed"
     try:
         tr.run_train(task, targs, run_dir, resume)
@@ -99,8 +123,9 @@ def main():
         tcfg = cfg["training"]
         last = sorted(run_dir.glob("model_*.pt"), key=lambda p: int(p.stem.split("_")[1]))
         iters = int(last[-1].stem.split("_")[1]) if last else 0
-        info = dict(status=status, wall_time_s=wall, last_checkpoint=last[-1].name if last else None, iterations_saved=iters,
-                    num_envs=tcfg["num_envs"], env_steps_per_s_est=(iters * tcfg["num_envs"] * tcfg["num_steps_per_env"] / wall) if wall and iters else None)
+        start_iter = int(resume.stem.split("_")[1]) if resume is not None and resume.stem.startswith("model_") else 0
+        info = dict(status=status, start_iteration=start_iter, wall_time_s=wall, last_checkpoint=last[-1].name if last else None, iterations_saved=iters,
+                    num_envs=tcfg["num_envs"], env_steps_per_s_est=((iters - start_iter) * tcfg["num_envs"] * tcfg["num_steps_per_env"] / wall) if wall and iters else None)
         (run_dir / "train_info.json").write_text(json.dumps(info, indent=1))
         from tools.tb_to_csv import convert
         try: convert(run_dir)
