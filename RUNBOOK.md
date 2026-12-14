@@ -1,6 +1,9 @@
 # RUNBOOK — G1 23-DoF motion tracking (Bangkok, Dec 15–18 2026)
 
 ## QUICK START (the whole day in 4 commands)
+> Needs Python 3.10–3.13 (mjlab, torch 2.9, MuJoCo 3.11). On an older machine (e.g. Ubuntu 20.04 = Python 3.8) `./setup.sh`
+> stops with advice: `GET_PYTHON=1 ./setup.sh` downloads a private Python 3.12 into ~/.local (no sudo), or `PYTHON=/path/to/python3.12 ./setup.sh`.
+> Ubuntu 24.04 without `python3-venv` is handled automatically.
 ```bash
 git clone <repo url> setup_train && cd setup_train
 ./setup.sh                                                   # 1. install + smoke tests + unit tests -> "SETUP OK"

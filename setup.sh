@@ -23,6 +23,36 @@ elif [ -d "$ROOT/wheels" ]; then
   PIPFLAGS+=(--find-links "$ROOT/wheels")   # use the local cache when present; otherwise plain PyPI
 fi
 
+# >>> python selection: mjlab / torch 2.9 / MuJoCo 3.11 need Python 3.10-3.13
+pyok() { "$1" -c 'import sys; sys.exit(0 if (3, 10) <= sys.version_info[:2] <= (3, 13) else 1)' 2>/dev/null; }
+if ! pyok "$PYTHON"; then
+  echo "== $PYTHON is $($PYTHON --version 2>&1 || echo 'missing'): the training stack needs Python 3.10-3.13"
+  FOUND=""
+  for c in python3.12 python3.11 python3.10 python3.13; do
+    if command -v "$c" >/dev/null && pyok "$c"; then FOUND=$(command -v "$c"); break; fi
+  done
+  if [ -z "$FOUND" ] && [ "${GET_PYTHON:-0}" = 1 ]; then
+    echo "   GET_PYTHON=1: installing a private Python 3.12 with uv (in your home folder; no sudo, system Python untouched)"
+    export PATH="$HOME/.local/bin:$PATH"
+    if ! command -v uv >/dev/null; then
+      { command -v curl >/dev/null && curl -LsSf https://astral.sh/uv/install.sh || wget -qO- https://astral.sh/uv/install.sh; } | sh \
+        || { echo "   could not download uv (needs curl or wget + internet)"; exit 1; }
+    fi
+    uv python install 3.12 && FOUND=$(uv python find 3.12)
+  fi
+  if [ -z "$FOUND" ]; then
+    cat <<'MSG'
+   No Python 3.10-3.13 found. Pick one:
+     GET_PYTHON=1 ./setup.sh               # downloads a private Python 3.12 into ~/.local (no sudo, nothing system-wide)
+     PYTHON=/path/to/python3.12 ./setup.sh # use one you already have (e.g. from conda)
+MSG
+    exit 1
+  fi
+  PYTHON="$FOUND"
+  echo "   -> using $PYTHON ($($PYTHON --version))"
+fi
+# <<< python selection
+
 echo "== [1/6] host python: $($PYTHON --version) ($(command -v $PYTHON))"
 HOST_STATE=$($PYTHON - <<'PY'
 import importlib, json
@@ -54,6 +84,11 @@ clone unitree_ros "$UNITREE_ROS_URL" "$UNITREE_ROS_COMMIT" || true
 
 tick
 echo "== [3/6] venv"
+pyver() { "$1" -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>/dev/null; }
+if [ -x .venv/bin/python ] && [ "$(pyver .venv/bin/python)" != "$(pyver "$PYTHON")" ]; then
+  echo "   .venv was made with Python $(pyver .venv/bin/python), now using $(pyver "$PYTHON"): rebuilding it"
+  rm -rf .venv
+fi
 if [ ! -f .venv/bin/activate ] || [ ! -x .venv/bin/python ]; then
   [ -d .venv ] && { echo "   removing broken .venv (left by an earlier failed run)"; rm -rf .venv; }
   if ! $PYTHON -m venv --system-site-packages .venv 2> .venv_err.txt; then
