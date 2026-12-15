@@ -32,6 +32,64 @@ def tilt_rotation(up):
     return R.from_rotvec(axis * ang[:, None])
 
 
+def synth_root(q, up, stance, fk, official=None):
+    """Pelvis orientation for every frame. base_up fixes the pelvis z axis in the world but NOT the heading about it; the wrong heading
+    tilts the body the wrong way relative to the legs (a stance foot then hangs several cm above the floor). Heading psi (about the pelvis z)
+    is solved per frame so that both stance feet sit on the floor equally; when it is unconstrained (one-foot frames) it is held from the
+    previous frame. `official` = {tick: wxyz} (the three pose-start root quaternions) is only used to report the error."""
+    import mujoco
+    T = len(q); Rup = tilt_rotation(up)
+    names = [mujoco.mj_id2name(fk.model, mujoco.mjtObj.mjOBJ_GEOM, g) or "" for g in fk.foot_geoms]
+    left = np.array(["left" in n for n in names]); right = ~left
+    grid = np.linspace(0, 2 * np.pi, 120, endpoint=False)
+
+    def gaps(t, psi):
+        rot = Rup[t] * R.from_euler("z", psi)
+        fk.set_state([0, 0, 0.8], rot.as_quat()[[3, 0, 1, 2]], q[t])
+        fz = fk.foot_points_z()
+        return fz[left].min(), fz[right].min(), rot
+
+    # Heading about the vertical is NOT in the data, except at the 3 pose starts (official quaternions: ~114, 104, 113 deg). The dancer does not
+    # spin in between, so the world heading target is those official headings interpolated (held constant before the first / after the last).
+    # psi (rotation about the pelvis z axis) is then the one DOF left: where the feet pin it down (both stance feet, heights not equal for every psi)
+    # take the planted-feet solution closest to the target heading; everywhere else take exactly the target heading.
+    def heading(rot):
+        f = rot.apply([1.0, 0.0, 0.0]); return np.arctan2(f[..., 1], f[..., 0])
+    cd = lambda a_, b_: np.abs((a_ - b_ + np.pi) % (2 * np.pi) - np.pi)
+    official = official or {}
+    otick = sorted(official)
+    ohead = [float(heading(R.from_quat(np.array(official[t])[[1, 2, 3, 0]]))) for t in otick]
+    h_tgt = (np.interp(np.arange(T), otick, np.unwrap(ohead)) if otick else np.zeros(T))
+    dense = np.linspace(0, 2 * np.pi, 1440, endpoint=False)
+    psi_all = np.zeros(T)
+    for t in range(T):
+        if t in official:
+            psi_all[t] = float((Rup[t].inv() * R.from_quat(np.array(official[t])[[1, 2, 3, 0]])).as_rotvec()[2]); continue
+        cand = None
+        if stance[t].all():
+            g = np.array([abs(np.subtract(*gaps(t, p_)[:2])) for p_ in grid])
+            if (g < 0.01).mean() <= 0.4:             # the feet pin psi down (a few discrete solutions)
+                loc = [i for i in range(len(grid)) if g[i] <= g[i - 1] and g[i] <= g[(i + 1) % len(grid)]]
+                cand = []
+                for i in loc:
+                    fine = grid[i] + np.linspace(-0.06, 0.06, 25)
+                    gf = np.array([abs(np.subtract(*gaps(t, p_)[:2])) for p_ in fine]); j = int(np.argmin(gf))
+                    if gf[j] < 0.01: cand.append(float(fine[j]))
+        if not cand:
+            cand = list(dense)
+        hs = heading(Rup[t] * R.from_euler("z", np.array(cand)))
+        psi_all[t] = float(np.array(cand)[int(np.argmin(cd(hs, h_tgt[t])))])
+    out, info = [], []
+    for t in range(T):
+        gl, gr, rot = gaps(t, float(psi_all[t]))
+        out.append(rot); info.append(abs(gl - gr))
+    rots = R.concatenate(out)
+    rep = {"stance_feet_height_mismatch_cm_max": float(100 * max(i for i, s_ in zip(info, stance) if s_.all()))}
+    if official:
+        rep["angle_to_official_root_deg_at_pose_starts"] = {t: round(float(np.degrees((rots[t].inv() * R.from_quat(np.array(w)[[1, 2, 3, 0]])).magnitude())), 2) for t, w in official.items()}
+    return rots, rep
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("reference"); ap.add_argument("--name", default=None)
@@ -46,13 +104,23 @@ def main():
     T = len(q)
     assert q.shape == (T, 23) and up.shape == (T, 3) and stance.shape == (T, 2)
 
-    rot = tilt_rotation(up)
-    quat_wxyz = rot.as_quat()[:, [3, 0, 1, 2]]
     fk = get_fk()
+    official = {p["tick"]: p["qpos"][3:7] for p in ref["pose_starts"]}
+    rot, rep = synth_root(q, up, stance, fk, official)
+    print("root synthesis:", rep)
+    quat_wxyz = rot.as_quat()[:, [3, 0, 1, 2]]
+    import mujoco
+    fk_names = [mujoco.mj_id2name(fk.model, mujoco.mjtObj.mjOBJ_GEOM, g) or "" for g in fk.foot_geoms]
     z = np.zeros(T)
     for t in range(T):
         fk.set_state([0, 0, 0.8], quat_wxyz[t], q[t])
-        z[t] = 0.8 - (fk.foot_points_z().min() - 0.002)       # root height that puts the lowest foot point at +2 mm
+        fz = fk.foot_points_z()
+        lowest = fz.min()
+        if stance[t].any() and not stance[t].all():       # one-foot frame: the loaded foot touches the floor, the other is allowed to hang
+            names_ = [fk_names[i] for i in range(len(fz))]
+            side = "left" if stance[t][0] else "right"
+            lowest = min(v for v, n_ in zip(fz, names_) if side in n_)
+        z[t] = 0.8 - (lowest - 0.002)                      # root height that puts the stance foot at +2 mm
     root = np.column_stack([np.zeros(T), np.zeros(T), z])
     csv = np.hstack([root, rot.as_quat(), q])             # root xyz, quat xyzw, 23 joints
     outdir = Path(a.outdir); outdir.mkdir(parents=True, exist_ok=True)

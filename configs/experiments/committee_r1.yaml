@@ -1,8 +1,8 @@
 # Committee Round 1 (Street): actor = the organizers' 80 inputs, evaluator-matched physics, rewards and starts.
-# Motion: motions/processed/ref_R1.npz  (tools/make_ref_motion.py ~/Downloads/kit/reference-R1.json --name ref_R1)
+# Motion: motions/processed/ref_R1v2.npz  (tools/make_ref_motion.py kit/reference-R1.json --name ref_R1v2): feet on the floor, root = official at the pose starts
 name: committee_r1
 stage: stage1
-motions: {files: [motions/processed/ref_R1.npz]}
+motions: {files: [motions/processed/ref_R1v2.npz]}
 
 training:
   num_envs: 4096
@@ -16,7 +16,7 @@ timing:                          # evaluator: physics 400 Hz, policy 40 Hz, one 
 
 committee:
   enabled: true
-  ref_file: motions/processed/ref_R1.ref.npz
+  ref_file: motions/processed/ref_R1v2.ref.npz
   period_ticks: 896
   start_prob: 0.4
 

@@ -1,0 +1,237 @@
+{
+ "round": "R1",
+ "scenarios": [
+  {
+   "label": "H00",
+   "friction": 0.536,
+   "gain": 0.845,
+   "mass": 1.149,
+   "noise_rad": 0.0203,
+   "push": 0.156,
+   "roughness": 0.01,
+   "domain_seed": 1000,
+   "terrain_seed": 2000
+  },
+  {
+   "label": "H01",
+   "friction": 0.759,
+   "gain": 0.806,
+   "mass": 1.118,
+   "noise_rad": 0.0283,
+   "push": 0.099,
+   "roughness": 0.0285,
+   "domain_seed": 1001,
+   "terrain_seed": 2001
+  },
+  {
+   "label": "H02",
+   "friction": 0.8,
+   "gain": 0.779,
+   "mass": 1.06,
+   "noise_rad": 0.0266,
+   "push": 0.279,
+   "roughness": 0.0098,
+   "domain_seed": 1002,
+   "terrain_seed": 2002
+  },
+  {
+   "label": "H03",
+   "friction": 0.84,
+   "gain": 0.816,
+   "mass": 0.97,
+   "noise_rad": 0.0048,
+   "push": 0.136,
+   "roughness": 0.014,
+   "domain_seed": 1003,
+   "terrain_seed": 2003
+  },
+  {
+   "label": "H04",
+   "friction": 0.56,
+   "gain": 0.995,
+   "mass": 0.998,
+   "noise_rad": 0.0039,
+   "push": 0.037,
+   "roughness": 0.018,
+   "domain_seed": 1004,
+   "terrain_seed": 2004
+  },
+  {
+   "label": "H05",
+   "friction": 0.913,
+   "gain": 0.93,
+   "mass": 1.183,
+   "noise_rad": 0.0217,
+   "push": 0.344,
+   "roughness": 0.0279,
+   "domain_seed": 1005,
+   "terrain_seed": 2005
+  },
+  {
+   "label": "H06",
+   "friction": 0.728,
+   "gain": 1.031,
+   "mass": 1.074,
+   "noise_rad": 0.0082,
+   "push": 0.181,
+   "roughness": 0.02,
+   "domain_seed": 1006,
+   "terrain_seed": 2006
+  },
+  {
+   "label": "H07",
+   "friction": 0.599,
+   "gain": 1.021,
+   "mass": 1.014,
+   "noise_rad": 0.0102,
+   "push": 0.104,
+   "roughness": 0.0107,
+   "domain_seed": 1007,
+   "terrain_seed": 2007
+  },
+  {
+   "label": "H08",
+   "friction": 0.403,
+   "gain": 0.939,
+   "mass": 1.021,
+   "noise_rad": 0.002,
+   "push": 0.247,
+   "roughness": 0.0053,
+   "domain_seed": 1008,
+   "terrain_seed": 2008
+  },
+  {
+   "label": "H09",
+   "friction": 0.583,
+   "gain": 0.882,
+   "mass": 0.988,
+   "noise_rad": 0.0065,
+   "push": 0.19,
+   "roughness": 0.0143,
+   "domain_seed": 1009,
+   "terrain_seed": 2009
+  },
+  {
+   "label": "H10",
+   "friction": 0.553,
+   "gain": 0.839,
+   "mass": 1.02,
+   "noise_rad": 0.0078,
+   "push": 0.193,
+   "roughness": 0.0064,
+   "domain_seed": 1010,
+   "terrain_seed": 2010
+  },
+  {
+   "label": "H11",
+   "friction": 0.697,
+   "gain": 0.824,
+   "mass": 1.16,
+   "noise_rad": 0.0054,
+   "push": 0.345,
+   "roughness": 0.0053,
+   "domain_seed": 1011,
+   "terrain_seed": 2011
+  },
+  {
+   "label": "H12",
+   "friction": 0.85,
+   "gain": 0.933,
+   "mass": 1.002,
+   "noise_rad": 0.0228,
+   "push": 0.1,
+   "roughness": 0.0026,
+   "domain_seed": 1012,
+   "terrain_seed": 2012
+  },
+  {
+   "label": "H13",
+   "friction": 0.771,
+   "gain": 0.911,
+   "mass": 1.109,
+   "noise_rad": 0.0052,
+   "push": 0.099,
+   "roughness": 0.0205,
+   "domain_seed": 1013,
+   "terrain_seed": 2013
+  },
+  {
+   "label": "H14",
+   "friction": 0.449,
+   "gain": 1.013,
+   "mass": 1.057,
+   "noise_rad": 0.0186,
+   "push": 0.125,
+   "roughness": 0.0054,
+   "domain_seed": 1014,
+   "terrain_seed": 2014
+  },
+  {
+   "label": "H15",
+   "friction": 0.406,
+   "gain": 0.813,
+   "mass": 1.168,
+   "noise_rad": 0.0292,
+   "push": 0.177,
+   "roughness": 0.0114,
+   "domain_seed": 1015,
+   "terrain_seed": 2015
+  },
+  {
+   "label": "H16",
+   "friction": 0.566,
+   "gain": 1.04,
+   "mass": 0.965,
+   "noise_rad": 0.0123,
+   "push": 0.067,
+   "roughness": 0.0072,
+   "domain_seed": 1016,
+   "terrain_seed": 2016
+  },
+  {
+   "label": "H17",
+   "friction": 0.868,
+   "gain": 0.811,
+   "mass": 1.088,
+   "noise_rad": 0.011,
+   "push": 0.203,
+   "roughness": 0.01,
+   "domain_seed": 1017,
+   "terrain_seed": 2017
+  },
+  {
+   "label": "X-slippery",
+   "friction": 0.4,
+   "gain": 0.9,
+   "mass": 1.1,
+   "noise_rad": 0.02,
+   "push": 0.3,
+   "roughness": 0.02,
+   "domain_seed": 1900,
+   "terrain_seed": 2900
+  },
+  {
+   "label": "X-weakgain",
+   "friction": 0.7,
+   "gain": 0.75,
+   "mass": 1.2,
+   "noise_rad": 0.025,
+   "push": 0.3,
+   "roughness": 0.02,
+   "domain_seed": 1901,
+   "terrain_seed": 2901
+  },
+  {
+   "label": "X-pushy",
+   "friction": 0.8,
+   "gain": 0.95,
+   "mass": 1.05,
+   "noise_rad": 0.015,
+   "push": 0.4,
+   "roughness": 0.03,
+   "domain_seed": 1902,
+   "terrain_seed": 2902
+  }
+ ],
+ "version": "heldout-v1"
+}

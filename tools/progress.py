@@ -19,8 +19,10 @@ ROWS = [  # tag, label, better ("up" / "down"), format
     ("Metrics/motion/error_body_pos", "body pos error (m)", "down", "{:.3f}"),
     ("Metrics/motion/error_anchor_rot", "torso rot error (rad)", "down", "{:.3f}"),
     ("Metrics/motion/error_joint_pos", "joint pos error", "down", "{:.3f}"),
-    ("Episode_Termination/time_out", "time-outs (=no fall)", "up", "{:.1f}"),
+    ("Derived/finish_pct", "episodes finished, no fall (%)", "up", "{:.0f}"),
+    ("Derived/fall_pct", "episodes ended by a fall (%)", "down", "{:.1f}"),
 ]
+FINISH_TAGS = ("Episode_Termination/time_out", "Episode_Termination/motion_end")   # reaching the time limit / the end of the clip = no fall
 
 
 _EA = {}   # event file -> accumulator; Reload() then reads only what was appended since the last call
@@ -37,7 +39,22 @@ def load(run):
         for tag in ea.Tags()["scalars"]:
             for e in ea.Scalars(tag):
                 data.setdefault(tag, {})[e.step] = (e.value, e.wall_time)
-    return {t: sorted((s, v, w) for s, (v, w) in d.items()) for t, d in data.items()}
+    out = {t: sorted((s, v, w) for s, (v, w) in d.items()) for t, d in data.items()}
+    # derived: of all episodes that ended in an iteration, the share that finished (no fall) vs fell
+    term = [t for t in out if t.startswith("Episode_Termination/")]
+    if term:
+        by = {t: {s: (v, w) for s, v, w in out[t]} for t in term}
+        steps = sorted(set().union(*[set(d) for d in by.values()]))
+        fin, fall = [], []
+        for st in steps:
+            tot = sum(by[t].get(st, (0.0, 0))[0] for t in term)
+            if tot <= 0:
+                continue
+            f = sum(by[t].get(st, (0.0, 0))[0] for t in term if t in FINISH_TAGS)
+            w = max((by[t][st][1] for t in term if st in by[t]), default=0)
+            fin.append((st, 100.0 * f / tot, w)); fall.append((st, 100.0 * (tot - f) / tot, w))
+        out["Derived/finish_pct"], out["Derived/fall_pct"] = fin, fall
+    return out
 
 
 def spark(vals, width):
