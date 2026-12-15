@@ -115,6 +115,7 @@ action:
   ema_filter: false              # a = alpha*a_t + (1-alpha)*a_prev_filtered; SAME in deploy/mujoco_runner.py
   ema_alpha: 0.6
   delay_steps: [0, 0]            # action/actuator command delay in POLICY steps (converted to physics steps)
+  delay_ms: [0, 0]               # alternative, finer: action delay in milliseconds, sampled per episode (overrides delay_steps if max>0)
 
 domain_randomization:
   ramp_iterations: 0             # linear ramp of all ranges from nominal to full over N PPO iterations (0 = immediately full)
@@ -133,4 +134,13 @@ domain_randomization:
   joint_armature_scale: {enabled: false, range: [0.8, 1.25]}
   floor_bumps_m:    {enabled: false, range: [0.0, 0.025], spawn_height: 0.01}  # committee-style 7x7 box bumps under the robot, top height per box per episode
   push:             {enabled: true, interval_s: [1.0, 3.0], lin_vel: 0.5, ang_vel: 0.0}   # uniform +/- ; stage-1 default
+  floor_slope_deg:  {enabled: false, range: [-3.0, 3.0]}   # tilt of the whole floor (roll and pitch, each), per episode
+  floor_patch_friction: {enabled: false, range: [0.15, 1.2]}  # needs floor_bumps_m: each of the 49 floor patches its own friction
+  steady_force_n:   {enabled: false, force: 30.0, duration_s: [1.0, 3.0], cooldown_s: [2.0, 5.0]}  # sustained shove on the torso (each of x,y,z uniform +-force)
+  imu_bias:         {enabled: false, gravity: 0.03, gyro: 0.05}  # constant per-episode offset on projected gravity / gyro readings
+  sudden_push:      {enabled: false, interval_s: [1.0, 2.5], mag: [0.3, 1.2], up: 0.3, yaw: 0.5}  # extra shove, size from a medium-high band
+  committee_push:   {enabled: false, mag: [0.2, 1.0]}      # shove at the evaluator's schedule: 0.25 s after start, then every 2.5 s
+  weak_motor:       {enabled: false, prob: 0.3, max_joints: 3, scale: [0.2, 0.6]}  # 1-3 random joints with a failing motor (kp,kd x scale)
+  friction_change:  {enabled: false, interval_s: [3.0, 6.0]}  # foot friction re-drawn mid-episode (step onto a wet/oily spot)
+  payload_change:   {enabled: false, interval_s: [4.0, 8.0], range: [-1.0, 3.0]}  # torso load changes mid-episode (kg, added to nominal)
   # NOT supported in training (documented, use committee_sim): gravity tilt, per-episode physics dt

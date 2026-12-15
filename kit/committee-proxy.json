@@ -1,0 +1,72 @@
+{
+ "round": "R1",
+ "scenarios": [
+  {
+   "domain_seed": 20,
+   "friction": 0.9,
+   "gain": 1.0,
+   "label": "Baseline",
+   "mass": 1.0,
+   "noise_rad": 0.0,
+   "push": 0.0,
+   "roughness": 0.0,
+   "terrain_seed": 10
+  },
+  {
+   "domain_seed": 21,
+   "friction": 0.82,
+   "gain": 0.93,
+   "label": "Practice A",
+   "mass": 1.04,
+   "noise_rad": 0.012,
+   "push": 0.13,
+   "roughness": 0.01,
+   "terrain_seed": 11
+  },
+  {
+   "domain_seed": 22,
+   "friction": 0.65,
+   "gain": 0.87,
+   "label": "Practice B",
+   "mass": 1.08,
+   "noise_rad": 0.018,
+   "push": 0.22,
+   "roughness": 0.016,
+   "terrain_seed": 12
+  },
+  {
+   "label": "Hidden k3",
+   "friction": 0.15,
+   "gain": 0.61,
+   "mass": 1.24,
+   "noise_rad": 0.054,
+   "push": 0.66,
+   "roughness": 0.048,
+   "domain_seed": 31,
+   "terrain_seed": 81
+  },
+  {
+   "label": "Hidden k3.5",
+   "friction": 0.1,
+   "gain": 0.545,
+   "mass": 1.28,
+   "noise_rad": 0.063,
+   "push": 0.77,
+   "roughness": 0.056,
+   "domain_seed": 32,
+   "terrain_seed": 82
+  },
+  {
+   "label": "Hidden k4",
+   "friction": 0.1,
+   "gain": 0.48,
+   "mass": 1.32,
+   "noise_rad": 0.072,
+   "push": 0.88,
+   "roughness": 0.064,
+   "domain_seed": 33,
+   "terrain_seed": 83
+  }
+ ],
+ "version": "committee-proxy-v1 (practice + 3 envs at k=3,3.5,4 x Practice-B deviation)"
+}

@@ -21,24 +21,27 @@ HALF_HEIGHT = 0.05     # boxes are 10 cm tall; pos z = -HALF_HEIGHT + bump  ->  
 
 @dataclass(kw_only=True)
 class CommitteeBumpsTerrainCfg(SubTerrainCfg):
+    bump_priority: int = 0             # 2 = bump friction overrides foot friction (patchy-friction DR)
     spawn_height: float = 0.0          # added to the robot's start height (evaluator adds +roughness at pose starts)
 
     def function(self, difficulty: float, spec: mujoco.MjSpec, rng: np.random.Generator) -> TerrainOutput:
         del difficulty, rng
         body = spec.body("terrain")
         cx, cy = self.size[0] / 2, self.size[1] / 2
-        geoms = [TerrainGeometry(geom=make_plane(body, self.size, 0.0, center_zero=False)[0], color=(0.24, 0.32, 0.40, 1.0))]
+        floor = make_plane(body, self.size, 0.0, center_zero=False)[0]; floor.name = "floor_plane"
+        geoms = [TerrainGeometry(geom=floor, color=(0.24, 0.32, 0.40, 1.0))]
         for i in range(-3, 4):
             for j in range(-3, 4):
                 g = body.add_geom(name=f"bump_{i + 3}_{j + 3}", type=mujoco.mjtGeom.mjGEOM_BOX,
                                   size=(CELL_HALF, CELL_HALF, HALF_HEIGHT), pos=(cx + i * PITCH, cy + j * PITCH, -HALF_HEIGHT))
+                g.priority = self.bump_priority
                 geoms.append(TerrainGeometry(geom=g, color=(0.55, 0.55, 0.60, 1.0)))
         return TerrainOutput(origin=np.array([cx, cy, self.spawn_height]), geometries=geoms)
 
 
-def terrain_cfg(spawn_height: float):
+def terrain_cfg(spawn_height: float, bump_priority: int = 0):
     from mjlab.terrains import TerrainEntityCfg
     from mjlab.terrains.terrain_generator import TerrainGeneratorCfg
     gen = TerrainGeneratorCfg(size=(8.0, 8.0), num_rows=1, num_cols=1, curriculum=False, border_width=0.0, color_scheme="none",
-                              sub_terrains={"bumps": CommitteeBumpsTerrainCfg(size=(8.0, 8.0), spawn_height=spawn_height)})
+                              sub_terrains={"bumps": CommitteeBumpsTerrainCfg(size=(8.0, 8.0), spawn_height=spawn_height, bump_priority=bump_priority)})
     return TerrainEntityCfg(terrain_type="generator", terrain_generator=gen)

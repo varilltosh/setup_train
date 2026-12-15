@@ -71,6 +71,8 @@ def validate(cfg: dict) -> None:
     for k, v in cfg["domain_randomization"].items():
         if isinstance(v, dict) and "range" in v and not (len(v["range"]) == 2 and v["range"][0] <= v["range"][1]):
             raise ValueError(f"domain_randomization.{k}.range must be [lo, hi] with lo<=hi")
+    if not (len(cfg["action"]["delay_ms"]) == 2 and 0 <= cfg["action"]["delay_ms"][0] <= cfg["action"]["delay_ms"][1]):
+        raise ValueError("action.delay_ms must be [min,max] with 0<=min<=max")
     for k in ("delay_steps",):
         for sec in ("observations", "action"):
             d = cfg[sec][k]
@@ -199,8 +201,16 @@ def apply_to_mjlab(cfg: dict, env, agent):
         if term in actor.terms:
             v = ob["noise"][key]
             actor.terms[term].noise = Unoise(n_min=-v, n_max=v) if v > 0 else None
-    for term in actor.terms.values():
-        term.delay_min_lag, term.delay_max_lag = ob["delay_steps"]
+    ib = cfg["domain_randomization"]["imu_bias"]
+    if ib["enabled"]:                                  # constant per-episode IMU offset on top of the white noise
+        from mjlab.utils.noise.noise_cfg import NoiseModelWithAdditiveBiasCfg
+        for term, key, b in (("base_ang_vel", "base_ang_vel", ib["gyro"]), ("projected_gravity", "anchor_ori", ib["gravity"])):
+            if term in actor.terms:
+                v = ob["noise"][key]
+                actor.terms[term].noise = NoiseModelWithAdditiveBiasCfg(noise_cfg=Unoise(n_min=-v, n_max=v), bias_noise_cfg=Unoise(n_min=-b, n_max=b))
+    for name, term in actor.terms.items():           # sensor delay: only measured channels (not the clock / last action)
+        if name in ("base_ang_vel", "projected_gravity", "joint_pos", "joint_vel"):
+            term.delay_min_lag, term.delay_max_lag = ob["delay_steps"]
     if ob["history_length"] > 0:
         actor.history_length = ob["history_length"]
     if ob["critic_dr_params"]:
@@ -214,9 +224,13 @@ def apply_to_mjlab(cfg: dict, env, agent):
         d = {f: getattr(ja, f) for f in ("entity_name", "actuator_names", "scale", "offset", "preserve_order", "use_default_offset", "clip")}
         env.actions["joint_pos"] = exp_mdp.EmaJointPositionActionCfg(ema_alpha=cfg["action"]["ema_alpha"], **d)
     lo, hi = cfg["action"]["delay_steps"]
+    lo, hi = lo * ti["decimation"], hi * ti["decimation"]
+    if cfg["action"]["delay_ms"][1] > 0:                 # milliseconds -> physics steps
+        dt_ms = ti["physics_dt"] * 1000.0
+        lo, hi = int(round(cfg["action"]["delay_ms"][0] / dt_ms)), int(round(cfg["action"]["delay_ms"][1] / dt_ms))
     if hi > 0:
         for act in env.scene.entities["robot"].articulation.actuators:
-            act.delay_min_lag, act.delay_max_lag = lo * ti["decimation"], hi * ti["decimation"]
+            act.delay_min_lag, act.delay_max_lag = lo, hi
 
     # --- domain randomization (events)
     ev = env.events
@@ -270,11 +284,47 @@ def apply_to_mjlab(cfg: dict, env, agent):
     if D["floor_bumps_m"]["enabled"]:
         from tools import exp_terrain
         fb = D["floor_bumps_m"]
-        env.scene.terrain = exp_terrain.terrain_cfg(float(fb["spawn_height"]))
+        env.scene.terrain = exp_terrain.terrain_cfg(float(fb["spawn_height"]), 2 if D["floor_patch_friction"]["enabled"] else 0)
         hh = exp_terrain.HALF_HEIGHT; lo_, hi_ = fb["range"]
         add("floor_bumps", dr.geom_pos, "reset", {"ranges": (-hh, -hh)},
             {"ranges": (-hh + lo_, -hh + hi_), "axes": [2], "operation": "abs",
              "asset_cfg": SceneEntityCfg("terrain", geom_names=(r"bump_.*",))})
+    if D["floor_patch_friction"]["enabled"]:
+        if not D["floor_bumps_m"]["enabled"]: raise ValueError("floor_patch_friction needs floor_bumps_m.enabled")
+        add("patch_friction", dr.geom_friction, "reset", {"ranges": (1.0, 1.0)},
+            {"ranges": tuple(D["floor_patch_friction"]["range"]), "operation": "abs",
+             "asset_cfg": SceneEntityCfg("terrain", geom_names=(r"bump_.*",))})
+    if D["floor_slope_deg"]["enabled"]:
+        if not D["floor_bumps_m"]["enabled"]: raise ValueError("floor_slope_deg needs floor_bumps_m.enabled (named floor)")
+        a, b = (math.radians(x) for x in D["floor_slope_deg"]["range"])
+        add("floor_slope", dr.geom_quat, "reset", {"roll_range": (0.0, 0.0), "pitch_range": (0.0, 0.0)},
+            {"roll_range": (a, b), "pitch_range": (a, b), "asset_cfg": SceneEntityCfg("terrain", geom_names=("floor_plane",))})
+    if D["steady_force_n"]["enabled"]:
+        from mjlab.envs.mdp.events import apply_body_impulse
+        f = float(D["steady_force_n"]["force"])
+        ev["steady_force"] = EventTermCfg(func=apply_body_impulse, mode="step", params={
+            "force_range": (-f, f), "torque_range": (0.0, 0.0), "duration_s": tuple(D["steady_force_n"]["duration_s"]),
+            "cooldown_s": tuple(D["steady_force_n"]["cooldown_s"]), "asset_cfg": robot(body_names=("torso_link",))})
+    if D["weak_motor"]["enabled"]:                   # must come after pd_gains (multiplies the gains pd_gains just set)
+        w = D["weak_motor"]
+        add("weak_motor", exp_mdp.weak_motors, "reset", {"scale_range": (1.0, 1.0)},
+            {"prob": float(w["prob"]), "max_joints": int(w["max_joints"]), "scale_range": tuple(w["scale"])})
+    if D["sudden_push"]["enabled"]:
+        sp_ = D["sudden_push"]
+        ev["sudden_push"] = EventTermCfg(func=exp_mdp.make_ramped(exp_mdp.banded_push, {"mag_range": (0.0, 0.0)}, ramp_steps),
+            mode="interval", interval_range_s=tuple(sp_["interval_s"]),
+            params={"mag_range": tuple(sp_["mag"]), "up": float(sp_["up"]), "yaw": float(sp_["yaw"])})
+    if D["committee_push"]["enabled"]:
+        add("committee_push", exp_mdp.committee_push, "step", {"mag_range": (0.0, 0.0)}, {"mag_range": tuple(D["committee_push"]["mag"])})
+    if D["friction_change"]["enabled"] and "foot_friction" in ev:
+        ff = ev["foot_friction"]
+        ev["friction_change"] = EventTermCfg(func=ff.func, mode="interval", interval_range_s=tuple(D["friction_change"]["interval_s"]),
+                                             params=dict(ff.params))
+    if D["payload_change"]["enabled"]:
+        pc = D["payload_change"]
+        ev["payload_change"] = EventTermCfg(func=exp_mdp.make_ramped(dr.body_mass, {"ranges": (0.0, 0.0)}, ramp_steps), mode="interval",
+            interval_range_s=tuple(pc["interval_s"]),
+            params={"ranges": tuple(pc["range"]), "operation": "add", "asset_cfg": robot(body_names=("torso_link",))})
     if D["joint_armature_scale"]["enabled"]:
         add("jarm", dr.joint_armature, "reset", {"ranges": (1.0, 1.0)},
             {"ranges": tuple(D["joint_armature_scale"]["range"]), "operation": "scale", "asset_cfg": robot()})

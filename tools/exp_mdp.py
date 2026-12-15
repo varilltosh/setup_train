@@ -235,3 +235,62 @@ class CommitteeMotionCommandCfg(MotionCommandCfg):
 
     def build(self, env):
         return CommitteeMotionCommand(self, env)
+
+
+# ------------------------------------------------------------------ failure / disturbance events (harsh stage 2)
+def _kick(env, env_ids, mag_lo, mag_hi, up, yaw):
+    """Add a velocity kick of magnitude U[mag_lo, mag_hi] in a random horizontal direction (+ vertical / yaw)."""
+    if env_ids is None: env_ids = torch.arange(env.num_envs, device=env.device)
+    n = len(env_ids)
+    if n == 0 or mag_hi <= 0: return
+    asset = env.scene["robot"]; dev = env.device
+    vel = asset.data.root_link_vel_w[env_ids].clone()
+    mag = mag_lo + (mag_hi - mag_lo) * torch.rand(n, device=dev)
+    ang = 2 * torch.pi * torch.rand(n, device=dev)
+    vel[:, 0] += mag * torch.cos(ang); vel[:, 1] += mag * torch.sin(ang)
+    if up > 0: vel[:, 2] += up * (2 * torch.rand(n, device=dev) - 1)
+    if yaw > 0: vel[:, 5] += yaw * (2 * torch.rand(n, device=dev) - 1)
+    asset.write_root_link_velocity_to_sim(vel, env_ids=env_ids)
+
+
+def banded_push(env, env_ids, mag_range=(0.3, 1.2), up: float = 0.0, yaw: float = 0.0):
+    """Interval event: sudden shove whose SIZE is drawn from a medium-to-high band (never a tiny nudge)."""
+    _kick(env, env_ids, mag_range[0], mag_range[1], up, yaw)
+
+
+def committee_push(env, env_ids, mag_range=(0.2, 1.0), period: int = 100, offset: int = 10):
+    """Step event: shove at the evaluator's schedule (control step k % 100 == 10: 0.25 s after start, then every 2.5 s),
+    random horizontal direction, size U[mag_range]."""
+    hit = (env.episode_length_buf % period) == offset
+    ids = hit.nonzero(as_tuple=False).squeeze(-1)
+    if len(ids): _kick(env, ids, mag_range[0], mag_range[1], 0.0, 0.0)
+
+
+def weak_motors(env, env_ids, prob: float = 0.3, max_joints: int = 3, scale_range=(0.2, 0.6)):
+    """Reset event (after pd_gains): with probability `prob`, 1..max_joints random joints get a failing motor:
+    kp and kd multiplied by U[scale_range] (worn gearbox / overheated / damaged motor)."""
+    if env_ids is None: env_ids = torch.arange(env.num_envs, device=env.device)
+    n = len(env_ids)
+    if n == 0: return
+    dev = env.device; asset = env.scene["robot"]
+    ctrl = torch.cat([torch.as_tensor(a.global_ctrl_ids, device=dev) for a in asset.actuators])
+    J = len(ctrl)
+    bad = torch.rand(n, device=dev) < prob
+    k = torch.randint(1, max_joints + 1, (n,), device=dev)
+    order = torch.rand(n, J, device=dev).argsort(dim=1)
+    rank = torch.empty_like(order); rank.scatter_(1, order, torch.arange(J, device=dev).expand(n, J))
+    sel = (rank < k[:, None]) & bad[:, None]
+    s = scale_range[0] + (scale_range[1] - scale_range[0]) * torch.rand(n, J, device=dev)
+    f = torch.where(sel, s, torch.ones_like(s))
+    e = env_ids.to(dev)[:, None]
+    m = env.sim.model
+    m.actuator_gainprm[e, ctrl, 0] = m.actuator_gainprm[e, ctrl, 0] * f
+    m.actuator_biasprm[e, ctrl, 1] = m.actuator_biasprm[e, ctrl, 1] * f
+    m.actuator_biasprm[e, ctrl, 2] = m.actuator_biasprm[e, ctrl, 2] * f
+
+
+try:
+    from mjlab.managers.event_manager import requires_model_fields
+    weak_motors = requires_model_fields("actuator_gainprm", "actuator_biasprm")(weak_motors)
+except Exception:  # older mjlab: pd_gains already allocates these fields
+    pass
