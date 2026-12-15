@@ -1,0 +1,355 @@
+{
+ "policy_file": "policy.onnx",
+ "checkpoint": "model_500.pt",
+ "iteration": 500,
+ "run": "s1_reference-R1-joints_skuba-LENOVO-LOQ_20261215-104712",
+ "task": "Unitree-G1-23DOF-Tracking-No-State-Estimation",
+ "joint_names": [
+  "left_hip_pitch_joint",
+  "left_hip_roll_joint",
+  "left_hip_yaw_joint",
+  "left_knee_joint",
+  "left_ankle_pitch_joint",
+  "left_ankle_roll_joint",
+  "right_hip_pitch_joint",
+  "right_hip_roll_joint",
+  "right_hip_yaw_joint",
+  "right_knee_joint",
+  "right_ankle_pitch_joint",
+  "right_ankle_roll_joint",
+  "waist_yaw_joint",
+  "left_shoulder_pitch_joint",
+  "left_shoulder_roll_joint",
+  "left_shoulder_yaw_joint",
+  "left_elbow_joint",
+  "left_wrist_roll_joint",
+  "right_shoulder_pitch_joint",
+  "right_shoulder_roll_joint",
+  "right_shoulder_yaw_joint",
+  "right_elbow_joint",
+  "right_wrist_roll_joint"
+ ],
+ "kp": [
+  40.17923863450712,
+  99.09842777666111,
+  40.17923863450712,
+  99.09842777666111,
+  28.50124619574858,
+  28.50124619574858,
+  40.17923863450712,
+  99.09842777666111,
+  40.17923863450712,
+  99.09842777666111,
+  28.50124619574858,
+  28.50124619574858,
+  40.17923863450712,
+  14.25062309787429,
+  14.25062309787429,
+  14.25062309787429,
+  14.25062309787429,
+  14.25062309787429,
+  14.25062309787429,
+  14.25062309787429,
+  14.25062309787429,
+  14.25062309787429,
+  14.25062309787429
+ ],
+ "kd": [
+  2.557889775413375,
+  6.308801853496639,
+  2.557889775413375,
+  6.308801853496639,
+  1.814445686584846,
+  1.814445686584846,
+  2.557889775413375,
+  6.308801853496639,
+  2.557889775413375,
+  6.308801853496639,
+  1.814445686584846,
+  1.814445686584846,
+  2.557889775413375,
+  0.907222843292423,
+  0.907222843292423,
+  0.907222843292423,
+  0.907222843292423,
+  0.907222843292423,
+  0.907222843292423,
+  0.907222843292423,
+  0.907222843292423,
+  0.907222843292423,
+  0.907222843292423
+ ],
+ "effort_limit": [
+  88.0,
+  139.0,
+  88.0,
+  139.0,
+  50.0,
+  50.0,
+  88.0,
+  139.0,
+  88.0,
+  139.0,
+  50.0,
+  50.0,
+  88.0,
+  25.0,
+  25.0,
+  25.0,
+  25.0,
+  25.0,
+  25.0,
+  25.0,
+  25.0,
+  25.0,
+  25.0
+ ],
+ "joint_range": [
+  [
+   -2.5307,
+   2.8798
+  ],
+  [
+   -0.5236,
+   2.9671
+  ],
+  [
+   -2.7576,
+   2.7576
+  ],
+  [
+   -0.087267,
+   2.8798
+  ],
+  [
+   -0.87267,
+   0.5236
+  ],
+  [
+   -0.2618,
+   0.2618
+  ],
+  [
+   -2.5307,
+   2.8798
+  ],
+  [
+   -2.9671,
+   0.5236
+  ],
+  [
+   -2.7576,
+   2.7576
+  ],
+  [
+   -0.087267,
+   2.8798
+  ],
+  [
+   -0.87267,
+   0.5236
+  ],
+  [
+   -0.2618,
+   0.2618
+  ],
+  [
+   -2.618,
+   2.618
+  ],
+  [
+   -3.0892,
+   2.6704
+  ],
+  [
+   -1.5882,
+   2.2515
+  ],
+  [
+   -2.618,
+   2.618
+  ],
+  [
+   -1.0472,
+   2.0944
+  ],
+  [
+   -1.97222,
+   1.97222
+  ],
+  [
+   -3.0892,
+   2.6704
+  ],
+  [
+   -2.2515,
+   1.5882
+  ],
+  [
+   -2.618,
+   2.618
+  ],
+  [
+   -1.0472,
+   2.0944
+  ],
+  [
+   -1.97222,
+   1.97222
+  ]
+ ],
+ "armature": [
+  0.01017752004132231,
+  0.025101924999999997,
+  0.01017752004132231,
+  0.025101924999999997,
+  0.00721945,
+  0.00721945,
+  0.01017752004132231,
+  0.025101924999999997,
+  0.01017752004132231,
+  0.025101924999999997,
+  0.00721945,
+  0.00721945,
+  0.01017752004132231,
+  0.003609725,
+  0.003609725,
+  0.003609725,
+  0.003609725,
+  0.003609725,
+  0.003609725,
+  0.003609725,
+  0.003609725,
+  0.003609725,
+  0.003609725
+ ],
+ "default_joint_pos": [
+  -0.1,
+  0.0,
+  0.0,
+  0.3,
+  -0.2,
+  0.0,
+  -0.1,
+  0.0,
+  0.0,
+  0.3,
+  -0.2,
+  0.0,
+  0.0,
+  0.35,
+  0.18,
+  0.0,
+  0.87,
+  0.0,
+  0.35,
+  -0.18,
+  0.0,
+  0.87,
+  0.0
+ ],
+ "action_scale": [
+  0.5475464629911068,
+  0.35066146637882434,
+  0.5475464629911068,
+  0.35066146637882434,
+  0.43857731392336724,
+  0.43857731392336724,
+  0.5475464629911068,
+  0.35066146637882434,
+  0.5475464629911068,
+  0.35066146637882434,
+  0.43857731392336724,
+  0.43857731392336724,
+  0.5475464629911068,
+  0.43857731392336724,
+  0.43857731392336724,
+  0.43857731392336724,
+  0.43857731392336724,
+  0.43857731392336724,
+  0.43857731392336724,
+  0.43857731392336724,
+  0.43857731392336724,
+  0.43857731392336724,
+  0.43857731392336724
+ ],
+ "physics_dt": 0.005,
+ "decimation": 4,
+ "control_dt": 0.02,
+ "ema_filter": false,
+ "ema_alpha": 0.6,
+ "obs_layout": [
+  {
+   "name": "command",
+   "dim": 46,
+   "history": 0
+  },
+  {
+   "name": "motion_anchor_ori_b",
+   "dim": 6,
+   "history": 0
+  },
+  {
+   "name": "base_ang_vel",
+   "dim": 3,
+   "history": 0
+  },
+  {
+   "name": "joint_pos",
+   "dim": 23,
+   "history": 0
+  },
+  {
+   "name": "joint_vel",
+   "dim": 23,
+   "history": 0
+  },
+  {
+   "name": "actions",
+   "dim": 23,
+   "history": 0
+  }
+ ],
+ "obs_dim": 124,
+ "obs_normalizer": "(obs-mean)/(std+0.01) baked into ONNX",
+ "action_semantics": "q_target = default_joint_pos + action_scale * action (action EMA-filtered if ema_filter)",
+ "anchor_body_name": "torso_link",
+ "motion_body_names": [
+  "pelvis",
+  "left_hip_pitch_link",
+  "left_hip_roll_link",
+  "left_hip_yaw_link",
+  "left_knee_link",
+  "left_ankle_pitch_link",
+  "left_ankle_roll_link",
+  "right_hip_pitch_link",
+  "right_hip_roll_link",
+  "right_hip_yaw_link",
+  "right_knee_link",
+  "right_ankle_pitch_link",
+  "right_ankle_roll_link",
+  "torso_link",
+  "left_shoulder_pitch_link",
+  "left_shoulder_roll_link",
+  "left_shoulder_yaw_link",
+  "left_elbow_link",
+  "left_wrist_roll_rubber_hand",
+  "right_shoulder_pitch_link",
+  "right_shoulder_roll_link",
+  "right_shoulder_yaw_link",
+  "right_elbow_link",
+  "right_wrist_roll_rubber_hand"
+ ],
+ "motion_npz_keys": [
+  "fps",
+  "joint_pos",
+  "joint_vel",
+  "body_pos_w",
+  "body_quat_w",
+  "body_lin_vel_w",
+  "body_ang_vel_w"
+ ],
+ "base_ang_vel_source": "gyro at pelvis imu site (== free-joint local angular velocity qvel[3:6])",
+ "pd_law": "tau = kp*(q_target-q) - kd*qd, clipped to +/-effort_limit (explicit); training used MuJoCo implicit position actuators",
+ "motion_file": "/home/skuba/skuba_ws/src/setup_train/motions/processed/reference-R1-joints.npz"
+}

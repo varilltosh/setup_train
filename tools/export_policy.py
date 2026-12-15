@@ -13,7 +13,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 TERM_DIMS = {"command": 46, "motion_anchor_pos_b": 3, "motion_anchor_ori_b": 6, "base_lin_vel": 3,
-             "base_ang_vel": 3, "joint_pos": 23, "joint_vel": 23, "actions": 23}
+             "base_ang_vel": 3, "joint_pos": 23, "joint_vel": 23, "actions": 23,
+             "projected_gravity": 3, "zero_command": 3, "phase": 2}
 ACT = {"elu": torch.nn.ELU, "relu": torch.nn.ReLU, "tanh": torch.nn.Tanh, "selu": torch.nn.SELU,
        "lrelu": torch.nn.LeakyReLU, "leaky_relu": torch.nn.LeakyReLU, "gelu": torch.nn.GELU}
 
@@ -38,8 +39,15 @@ class Actor(torch.nn.Module):
         return self.mlp((obs - self.mean) / (self.std + self.eps))
 
 
+COMMITTEE_80 = ["base_ang_vel", "projected_gravity", "zero_command", "phase", "joint_pos", "joint_vel", "actions"]
+
+
 def actor_layout(cfg):
     """Actor observation layout (order matters) after applying the experiment config."""
+    if cfg.get("committee", {}).get("enabled"):
+        lay = [dict(name=n, dim=TERM_DIMS[n], history=0) for n in COMMITTEE_80]
+        assert sum(t["dim"] for t in lay) == 80
+        return lay
     from tools import expcfg
     import mjlab.tasks, src.tasks  # noqa
     from mjlab.tasks.registry import load_env_cfg

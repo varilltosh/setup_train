@@ -79,11 +79,26 @@ rewards:                         # weight 0 => term disabled. std = exp-kernel w
   joint_torques_l2:         {weight: 0.0}      # suggested -1e-5
   action_acc_l2:            {weight: 0.0}      # action 2nd difference, suggested -0.05
   foot_slip:                {weight: 0.0, height_thresh: 0.07}   # suggested -0.1 ; contact proxy = ankle link z < thresh
+  # committee-matched terms (need committee.enabled: true; they read the reference at the evaluator's tick):
+  joint_pos_exp:            {weight: 0.0, std: 0.15}             # joint-angle accuracy: exp(-mean|q-q_ref|/std), rad
+  tilt_exp:                 {weight: 0.0, std: 0.3}              # torso tilt vs reference base_up: exp(-(angle/std)^2), rad
+  contact_match:            {weight: 0.0}                        # foot-contact timing: (force>5N)==reference stance
+  stance_slip:              {weight: 0.0, v_full: 0.03, v_zero: 0.15}   # slip of loaded stance feet, m/s (use a NEGATIVE weight)
 
 terminations:
   anchor_pos_z: 0.25             # |anchor z error| m
   anchor_ori: 0.8                # projected-gravity z error
   ee_body_pos_z: 0.25            # ankle/wrist z error m
+
+committee:                       # make the policy usable with the organizers' evaluator (kit/interface.json, runner.py)
+  enabled: false                 # true -> actor = the 80 committee inputs (gyro, gravity, zero command, sin/cos clock, q-default, dq, last action)
+  ref_file: null                 # motions/processed/<name>.ref.npz from tools/make_ref_motion.py (joints, base_up, stance)
+  period_ticks: 896              # clock period in control ticks (Street 896 = 22.4 s @ 40 Hz; Temple 1360)
+  start_ticks: [0, 256, 448, 640]  # official starts: standing + 3 pose starts
+  start_prob: 0.4                # fraction of resets that begin exactly at an official start
+  root_min_height: 0.42          # evaluator stop: root z below this
+  torso_min_up: 0.45             # evaluator stop: torso vertical alignment below this
+  joint_err_max: 0.9             # extra early stop: mean |joint error| (rad) above this scores ~0 anyway; saves training time
 
 sampling:                        # BeyondMimic adaptive sampling of reset time within the motion
   mode: adaptive                 # adaptive | uniform | start

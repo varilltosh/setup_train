@@ -1,0 +1,499 @@
+{
+  "actuator_order": [
+    "left_hip_pitch_joint",
+    "left_hip_roll_joint",
+    "left_hip_yaw_joint",
+    "left_knee_joint",
+    "left_ankle_pitch_joint",
+    "left_ankle_roll_joint",
+    "right_hip_pitch_joint",
+    "right_hip_roll_joint",
+    "right_hip_yaw_joint",
+    "right_knee_joint",
+    "right_ankle_pitch_joint",
+    "right_ankle_roll_joint",
+    "waist_yaw_joint",
+    "left_shoulder_pitch_joint",
+    "left_shoulder_roll_joint",
+    "left_shoulder_yaw_joint",
+    "left_elbow_joint",
+    "left_wrist_roll_joint",
+    "right_shoulder_pitch_joint",
+    "right_shoulder_roll_joint",
+    "right_shoulder_yaw_joint",
+    "right_elbow_joint",
+    "right_wrist_roll_joint"
+  ],
+  "batch_size": 1,
+  "command": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "control_hz": 40,
+  "default_environment_workers": 3,
+  "default_joint_pos": [
+    -0.1,
+    0.0,
+    0.0,
+    0.3,
+    -0.2,
+    0.0,
+    -0.1,
+    0.0,
+    0.0,
+    0.3,
+    -0.2,
+    0.0,
+    0.0,
+    0.35,
+    0.18,
+    0.0,
+    0.87,
+    0.0,
+    0.35,
+    -0.18,
+    0.0,
+    0.87,
+    0.0
+  ],
+  "evaluator_version": "pilot-checker-v8",
+  "example": {
+    "actions": [
+      -0.14598540145985398,
+      0.0,
+      0.0,
+      0.17094017094017094,
+      0.0455580865603645,
+      0.0,
+      -0.14598540145985398,
+      0.0,
+      0.0,
+      0.17094017094017094,
+      0.0455580865603645,
+      0.0,
+      0.0,
+      -0.7972665148063781,
+      -0.09111617312072888,
+      0.0,
+      -0.9567198177676537,
+      0.0,
+      -0.7972665148063781,
+      0.09111617312072888,
+      0.0,
+      -0.9567198177676537,
+      0.0
+    ],
+    "joint_rad": [
+      -0.18,
+      0.0,
+      0.0,
+      0.36,
+      -0.18,
+      0.0,
+      -0.18,
+      0.0,
+      0.0,
+      0.36,
+      -0.18,
+      0.0,
+      0.0,
+      0.0,
+      0.14,
+      0.0,
+      0.45,
+      0.0,
+      0.0,
+      -0.14,
+      0.0,
+      0.45,
+      0.0
+    ],
+    "joint_rad_s": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "feature_policy": {
+    "checkpoint_sha256": "9f14dbac7a29cc62ac734d4831c82944c54e4454820622143ea612cbeb9c9210",
+    "excluded_features": [
+      "ground_contact",
+      "terrain",
+      "noise_or_seed",
+      "root_pose",
+      "reference_motion",
+      "motion_token",
+      "future_frames",
+      "score"
+    ],
+    "selection": "Velocity order. Stationary command and full-dance sine/cosine clock are rehearsal settings.",
+    "status": "Simulation rehearsal only. Official interface pending.",
+    "verified_source": "https://github.com/awsdkk/Unitree_g1_23dof_Training_Template/tree/10254bffe3e2527da7f7669fbb5a6c2a97b1eb43/models/g1_23dof/Velocity",
+    "version": "g1-dance-80-v2"
+  },
+  "input": {
+    "dtype": "float32",
+    "name": "obs",
+    "shape": [
+      1,
+      80
+    ]
+  },
+  "ir_version_max": 10,
+  "joint_armature": [
+    0.010177459593913724,
+    0.025101816641470973,
+    0.010177459593913724,
+    0.025101816641470973,
+    0.007219387637475673,
+    0.007219387637475673,
+    0.010177459593913724,
+    0.025101816641470973,
+    0.010177459593913724,
+    0.025101816641470973,
+    0.007219387637475673,
+    0.007219387637475673,
+    0.010177459593913724,
+    0.003609820470217389,
+    0.003609820470217389,
+    0.003609820470217389,
+    0.003609820470217389,
+    0.003609820470217389,
+    0.003609820470217389,
+    0.003609820470217389,
+    0.003609820470217389,
+    0.003609820470217389,
+    0.003609820470217389
+  ],
+  "joint_order": [
+    "left_hip_pitch_joint",
+    "left_hip_roll_joint",
+    "left_hip_yaw_joint",
+    "left_knee_joint",
+    "left_ankle_pitch_joint",
+    "left_ankle_roll_joint",
+    "right_hip_pitch_joint",
+    "right_hip_roll_joint",
+    "right_hip_yaw_joint",
+    "right_knee_joint",
+    "right_ankle_pitch_joint",
+    "right_ankle_roll_joint",
+    "waist_yaw_joint",
+    "left_shoulder_pitch_joint",
+    "left_shoulder_roll_joint",
+    "left_shoulder_yaw_joint",
+    "left_elbow_joint",
+    "left_wrist_roll_joint",
+    "right_shoulder_pitch_joint",
+    "right_shoulder_roll_joint",
+    "right_shoulder_yaw_joint",
+    "right_elbow_joint",
+    "right_wrist_roll_joint"
+  ],
+  "kd": [
+    2.558,
+    6.309,
+    2.558,
+    6.309,
+    1.814,
+    1.814,
+    2.558,
+    6.309,
+    2.558,
+    6.309,
+    1.814,
+    1.814,
+    2.558,
+    0.907,
+    0.907,
+    0.907,
+    0.907,
+    0.907,
+    0.907,
+    0.907,
+    0.907,
+    0.907,
+    0.907
+  ],
+  "kp": [
+    40.179,
+    99.098,
+    40.179,
+    99.098,
+    28.501,
+    28.501,
+    40.179,
+    99.098,
+    40.179,
+    99.098,
+    28.501,
+    28.501,
+    40.179,
+    14.251,
+    14.251,
+    14.251,
+    14.251,
+    14.251,
+    14.251,
+    14.251,
+    14.251,
+    14.251,
+    14.251
+  ],
+  "max_policy_bytes": 100000000,
+  "observations": [
+    {
+      "field": "base_ang_vel",
+      "offset": 0,
+      "scale": 1.0,
+      "size": 3,
+      "source": "pelvis gyro xyz",
+      "unit": "rad/s"
+    },
+    {
+      "field": "projected_gravity",
+      "offset": 3,
+      "scale": 1.0,
+      "size": 3,
+      "source": "down in pelvis frame",
+      "unit": "unit vector"
+    },
+    {
+      "field": "command",
+      "offset": 6,
+      "scale": 1.0,
+      "size": 3,
+      "source": "stationary twist",
+      "unit": "m/s, m/s, rad/s"
+    },
+    {
+      "field": "phase",
+      "offset": 9,
+      "scale": 1.0,
+      "size": 2,
+      "source": "sine and cosine over the selected routine",
+      "unit": "unitless"
+    },
+    {
+      "field": "joint_pos",
+      "offset": 11,
+      "scale": 1.0,
+      "size": 23,
+      "source": "encoder positions minus default_joint_pos",
+      "unit": "rad"
+    },
+    {
+      "field": "joint_vel",
+      "offset": 34,
+      "scale": 1.0,
+      "size": 23,
+      "source": "encoder velocities",
+      "unit": "rad/s"
+    },
+    {
+      "field": "actions",
+      "offset": 57,
+      "scale": 1.0,
+      "size": 23,
+      "source": "previous raw actions, zeros at reset",
+      "unit": "unitless"
+    }
+  ],
+  "opset": 18,
+  "output": {
+    "dtype": "float32",
+    "joint_limits": [
+      [
+        -2.5307,
+        2.8798
+      ],
+      [
+        -0.5236,
+        2.9671
+      ],
+      [
+        -2.7576,
+        2.7576
+      ],
+      [
+        -0.087267,
+        2.8798
+      ],
+      [
+        -0.87267,
+        0.5236
+      ],
+      [
+        -0.2618,
+        0.2618
+      ],
+      [
+        -2.5307,
+        2.8798
+      ],
+      [
+        -2.9671,
+        0.5236
+      ],
+      [
+        -2.7576,
+        2.7576
+      ],
+      [
+        -0.087267,
+        2.8798
+      ],
+      [
+        -0.87267,
+        0.5236
+      ],
+      [
+        -0.2618,
+        0.2618
+      ],
+      [
+        -2.618,
+        2.618
+      ],
+      [
+        -3.0892,
+        2.6704
+      ],
+      [
+        -1.5882,
+        2.2515
+      ],
+      [
+        -2.618,
+        2.618
+      ],
+      [
+        -1.0472,
+        2.0944
+      ],
+      [
+        -1.97222,
+        1.97222
+      ],
+      [
+        -3.0892,
+        2.6704
+      ],
+      [
+        -2.2515,
+        1.5882
+      ],
+      [
+        -2.618,
+        2.618
+      ],
+      [
+        -1.0472,
+        2.0944
+      ],
+      [
+        -1.97222,
+        1.97222
+      ]
+    ],
+    "max_abs_raw": 50.0,
+    "mode": "raw actions, target = clip(default_joint_pos + scale * actions, joint_limits)",
+    "name": "actions",
+    "scale": [
+      0.548,
+      0.351,
+      0.548,
+      0.351,
+      0.439,
+      0.439,
+      0.548,
+      0.351,
+      0.548,
+      0.351,
+      0.439,
+      0.439,
+      0.548,
+      0.439,
+      0.439,
+      0.439,
+      0.439,
+      0.439,
+      0.439,
+      0.439,
+      0.439,
+      0.439,
+      0.439
+    ],
+    "shape": [
+      1,
+      23
+    ],
+    "units": "unitless"
+  },
+  "phase_period_s": {"R1": 22.4, "R2": 34.0},
+  "physics_hz": 400,
+  "reset": {
+    "base_quaternion_wxyz": [
+      1,
+      0,
+      0,
+      0
+    ],
+    "base_xyz_m": [
+      0,
+      0,
+      0.79
+    ],
+    "joint_rad": [
+      -0.18,
+      0.0,
+      0.0,
+      0.36,
+      -0.18,
+      0.0,
+      -0.18,
+      0.0,
+      0.0,
+      0.36,
+      -0.18,
+      0.0,
+      0.0,
+      0.0,
+      0.14,
+      0.0,
+      0.45,
+      0.0,
+      0.0,
+      -0.14,
+      0.0,
+      0.45,
+      0.0
+    ],
+    "velocity": 0
+  },
+  "robot_profile": "unitree-g1-23-pilot",
+  "robot_sha256": "aaca282f79cc4cdd20fafa27656e766e35eb1455edb6f341165e27b137a036b6",
+  "status": "staging only",
+  "version": "g1-23-pilot-io-v7"
+}

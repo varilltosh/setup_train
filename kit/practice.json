@@ -1,0 +1,39 @@
+{
+  "round": "R1",
+  "scenarios": [
+    {
+      "domain_seed": 20,
+      "friction": 0.9,
+      "gain": 1.0,
+      "label": "Baseline",
+      "mass": 1.0,
+      "noise_rad": 0.0,
+      "push": 0.0,
+      "roughness": 0.0,
+      "terrain_seed": 10
+    },
+    {
+      "domain_seed": 21,
+      "friction": 0.82,
+      "gain": 0.93,
+      "label": "Practice A",
+      "mass": 1.04,
+      "noise_rad": 0.012,
+      "push": 0.13,
+      "roughness": 0.01,
+      "terrain_seed": 11
+    },
+    {
+      "domain_seed": 22,
+      "friction": 0.65,
+      "gain": 0.87,
+      "label": "Practice B",
+      "mass": 1.08,
+      "noise_rad": 0.018,
+      "push": 0.22,
+      "roughness": 0.016,
+      "terrain_seed": 12
+    }
+  ],
+  "version": "public-practice-v3-R1"
+}

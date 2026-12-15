@@ -117,6 +117,24 @@ def apply_to_mjlab(cfg: dict, env, agent):
     ctrl_dt = ti["physics_dt"] * ti["decimation"]
     ramp_steps = int(dr_cfg["ramp_iterations"] * t["num_steps_per_env"])
 
+    # --- committee interface: official start ticks (command subclass) + foot force sensor for contact/slip terms
+    C = cfg["committee"]
+    if C["enabled"]:
+        import dataclasses
+        from mjlab.sensor import ContactMatch, ContactSensorCfg
+        if not C["ref_file"]: raise ValueError("committee.enabled needs committee.ref_file (tools/make_ref_motion.py writes NAME.ref.npz)")
+        rf = Path(C["ref_file"]).expanduser(); rf = rf if rf.is_absolute() else ROOT / rf
+        if not rf.is_file(): raise FileNotFoundError(f"committee.ref_file not found: {rf}")
+        exp_mdp.COMMITTEE.update(ref_file=str(rf), period=int(C["period_ticks"]), start_ticks=tuple(C["start_ticks"]))
+        old = env.commands["motion"]
+        kw = {f.name: getattr(old, f.name) for f in dataclasses.fields(old) if f.init}
+        env.commands["motion"] = exp_mdp.CommitteeMotionCommandCfg(start_ticks=tuple(C["start_ticks"]), start_prob=C["start_prob"], **kw)
+        env.scene.sensors = tuple(env.scene.sensors or ()) + (ContactSensorCfg(
+            name="feet_ground_contact",
+            primary=ContactMatch(mode="subtree", pattern=r"^(left_ankle_roll_link|right_ankle_roll_link)$", entity="robot"),
+            secondary=ContactMatch(mode="body", pattern="terrain"),
+            fields=("found", "force"), reduce="netforce", num_slots=1),)
+
     # --- command / sampling
     mc = env.commands["motion"]; s = cfg["sampling"]
     mc.sampling_mode = s["mode"]; mc.adaptive_kernel_size = s["kernel_size"]; mc.adaptive_lambda = s["lambda"]
@@ -126,9 +144,18 @@ def apply_to_mjlab(cfg: dict, env, agent):
 
     # --- terminations
     tm = cfg["terminations"]
-    env.terminations["anchor_pos"].params["threshold"] = tm["anchor_pos_z"]
-    env.terminations["anchor_ori"].params["threshold"] = tm["anchor_ori"]
-    env.terminations["ee_body_pos"].params["threshold"] = tm["ee_body_pos_z"]
+    if C["enabled"]:   # the evaluator stops a run on root z < 0.42 or torso alignment < 0.45, and at the end of the clip; nothing else
+        from mjlab.managers.termination_manager import TerminationTermCfg
+        for k in ("anchor_pos", "anchor_ori", "ee_body_pos"): env.terminations.pop(k, None)
+        env.terminations["root_low"] = TerminationTermCfg(func=exp_mdp.root_low, params={"min_height": C["root_min_height"]})
+        env.terminations["torso_tilt_fall"] = TerminationTermCfg(func=exp_mdp.torso_tilt_fall, params={"min_up": C["torso_min_up"]})
+        if C["joint_err_max"] > 0:
+            env.terminations["joint_err_max"] = TerminationTermCfg(func=exp_mdp.joint_err_max, params={"threshold": C["joint_err_max"]})
+        env.terminations["motion_end"] = TerminationTermCfg(func=exp_mdp.motion_end, time_out=True)
+    else:
+        env.terminations["anchor_pos"].params["threshold"] = tm["anchor_pos_z"]
+        env.terminations["anchor_ori"].params["threshold"] = tm["anchor_ori"]
+        env.terminations["ee_body_pos"].params["threshold"] = tm["ee_body_pos_z"]
 
     # --- rewards (existing: set weight/std; weight 0 removes; extras: added when weight != 0)
     for name, spec in rw.items():
@@ -146,13 +173,27 @@ def apply_to_mjlab(cfg: dict, env, agent):
             elif name == "joint_torques_l2": rt = RewardTermCfg(func=mdp_core.joint_torques_l2, weight=w, params={"asset_cfg": robot})
             elif name == "action_acc_l2": rt = RewardTermCfg(func=mdp_core.action_acc_l2, weight=w)
             elif name == "foot_slip": rt = RewardTermCfg(func=exp_mdp.foot_slip, weight=w, params={"height_thresh": spec["height_thresh"]})
+            elif name in ("joint_pos_exp", "tilt_exp", "contact_match", "stance_slip"):
+                if not C["enabled"]: raise ValueError(f"rewards.{name} needs committee.enabled: true")
+                rt = RewardTermCfg(func=getattr(exp_mdp, name), weight=w, params=dict(spec))
             else: raise KeyError(f"rewards.{name}: no such reward term")
             env.rewards[name] = rt
 
     # --- observations
+    if C["enabled"]:   # actor = EXACTLY the committee's 80 inputs, in order: gyro 3, gravity 3, command 3, clock 2, q-default 23, dq 23, last action 23
+        from mjlab.managers.observation_manager import ObservationGroupCfg
+        env.observations["actor"] = ObservationGroupCfg(terms={
+            "base_ang_vel": ObservationTermCfg(func=mdp_core.builtin_sensor, params={"sensor_name": "robot/imu_ang_vel"}),
+            "projected_gravity": ObservationTermCfg(func=mdp_core.projected_gravity),
+            "zero_command": ObservationTermCfg(func=exp_mdp.zero_command),
+            "phase": ObservationTermCfg(func=exp_mdp.phase, params={"period": int(C["period_ticks"])}),
+            "joint_pos": ObservationTermCfg(func=mdp_core.joint_pos_rel, params={"biased": True}),
+            "joint_vel": ObservationTermCfg(func=mdp_core.joint_vel_rel),
+            "actions": ObservationTermCfg(func=mdp_core.last_action),
+        }, concatenate_terms=True, enable_corruption=True)
     actor = env.observations["actor"]; critic = env.observations["critic"]
     noise_map = {"motion_anchor_ori_b": "anchor_ori", "motion_anchor_pos_b": "anchor_pos", "base_lin_vel": "base_lin_vel",
-                 "base_ang_vel": "base_ang_vel", "joint_pos": "joint_pos", "joint_vel": "joint_vel"}
+                 "base_ang_vel": "base_ang_vel", "joint_pos": "joint_pos", "joint_vel": "joint_vel", "projected_gravity": "anchor_ori"}
     actor.enable_corruption = bool(ob["noise"]["enabled"])
     for term, key in noise_map.items():
         if term in actor.terms:

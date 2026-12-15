@@ -1,0 +1,8 @@
+{
+  "version": "pilot-submission-v7",
+  "staging": true,
+  "slots": [
+    {"id":"source","label":"Source Code","help":"Submit one source file or archive for organizer review. Maximum 16 MiB in this trial.","extensions":[".zip",".py",".txt",".ipynb",".tar.gz"],"limit":16777216,"required":true},
+    {"id":"policy","label":"ONNX Policy","help":"Submit one ONNX with 80 inputs including the round clock and 23 raw actions (opset 18). Maximum 100 MB in this trial.","extensions":[".onnx"],"limit":100000000,"required":true}
+  ]
+}

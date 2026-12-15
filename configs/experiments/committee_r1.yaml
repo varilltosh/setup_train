@@ -1,0 +1,59 @@
+# Committee Round 1 (Street): actor = the organizers' 80 inputs, evaluator-matched physics, rewards and starts.
+# Motion: motions/processed/ref_R1.npz  (tools/make_ref_motion.py ~/Downloads/kit/reference-R1.json --name ref_R1)
+name: committee_r1
+stage: stage1
+motions: {files: [motions/processed/ref_R1.npz]}
+
+training:
+  num_envs: 4096
+  max_iterations: 30000
+  save_interval: 250
+
+timing:                          # evaluator: physics 400 Hz, policy 40 Hz, one clip = 896 ticks
+  physics_dt: 0.0025
+  decimation: 10
+  episode_length_s: 22.5
+
+committee:
+  enabled: true
+  ref_file: motions/processed/ref_R1.ref.npz
+  period_ticks: 896
+  start_prob: 0.4
+
+observations:
+  noise:                         # evaluator noise: q ~N(0,0.012..0.018) rad, dq and gyro 4x, gravity 1x (uniform here: +-1.7 sigma)
+    enabled: true
+    anchor_ori: 0.03             # projected gravity
+    base_ang_vel: 0.12
+    joint_pos: 0.03
+    joint_vel: 0.12
+    anchor_pos: 0.0
+    base_lin_vel: 0.0
+
+rewards:
+  # --- committee criteria (weights follow the 45/20/15/10/10 split; continuity comes from survival + termination) ---
+  joint_pos_exp:   {weight: 3.0, std: 0.15}
+  tilt_exp:        {weight: 1.5, std: 0.3}
+  contact_match:   {weight: 1.0}
+  stance_slip:     {weight: -1.0, v_full: 0.03, v_zero: 0.15}
+  # --- BeyondMimic body terms: keep the yaw-invariant ones as shaping, drop what the evaluator/policy cannot see ---
+  motion_global_root_pos: {weight: 0.0}      # reference has no root position
+  motion_global_root_ori: {weight: 0.0}      # yaw is unobservable (no heading input) -> tilt_exp covers orientation
+  motion_body_lin_vel:    {weight: 0.0}      # world-frame, yaw dependent
+  motion_body_ang_vel:    {weight: 0.0}
+  motion_body_pos:        {weight: 0.5, std: 0.3}
+  motion_body_ori:        {weight: 0.5, std: 0.4}
+  action_rate_l2:         {weight: -0.05}
+
+sampling:
+  joint_position_range: 0.05
+  pose_range: {x: 0.02, y: 0.02, z: 0.01, roll: 0.05, pitch: 0.05, yaw: 3.14}   # heading is unobservable: randomise it fully
+
+domain_randomization:            # practice A/B: friction .82/.65, gain .93/.87, mass 1.04/1.08, push .13/.22 m/s every 2.5 s; margin for the private seeds
+  friction:        {enabled: true, range: [0.55, 1.0]}
+  kp_scale:        {enabled: true, range: [0.8, 1.05]}
+  kd_scale:        {enabled: true, range: [0.8, 1.05]}
+  link_mass_scale: {enabled: true, range: [0.97, 1.12]}
+  torso_com_m:     {enabled: true, range: [-0.03, 0.03]}
+  encoder_bias_rad: {enabled: true, range: [-0.01, 0.01]}
+  push:            {enabled: true, interval_s: [2.0, 3.0], lin_vel: 0.3, ang_vel: 0.0}
