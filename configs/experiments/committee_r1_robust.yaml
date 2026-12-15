@@ -1,16 +1,19 @@
-# Robust fine-tune: continue from the best checkpoint on the FIXED reference with DR wider than anything in the practice suite
-# (the real evaluator uses other conditions/seeds than practice.json). Select checkpoints with tools/score_robust.py (held-out suite), not by practice alone.
+# STAGE 2 (robust): continue from the best STAGE-1 checkpoint of committee_r1v2 on the corrected pose, with wide domain randomisation.
+# The real evaluator draws its own conditions (other seeds, maybe other ranges) -> train well beyond practice (and beyond the held-out suite).
+# Start:  ./train_stage1.sh pose:motions/processed/ref_R1v2.npz config:configs/experiments/committee_r1_robust.yaml name:committee_r1_robust \
+#           training.num_envs:8192 training.init_checkpoint:<ABS PATH TO BEST stage-1 model_N.pt>
+# Pick checkpoints with tools/score_robust.py (held-out) + tools/score_ckpt.py (practice), never by training reward.
 name: committee_r1_robust
 stage: stage1
 motions: {files: [motions/processed/ref_R1v2.npz]}
 
 training:
   num_envs: 8192
-  max_iterations: 6000
-  save_interval: 250
-  learning_rate: 5.0e-4
+  max_iterations: 8000
+  save_interval: 100
+  learning_rate: 5.0e-4          # half of stage 1: keep the accuracy already learned
   init_noise_std: 0.4
-  init_checkpoint: /home/skuba/skuba_ws/src/setup_train/runs/committee_r1b_skuba-LENOVO-LOQ_20261215-114204/model_500.pt
+  init_checkpoint: null          # REQUIRED: pass the best stage-1 checkpoint on the command line
 
 timing: {physics_dt: 0.0025, decimation: 10, episode_length_s: 22.5}
 
@@ -21,7 +24,14 @@ committee:
   start_prob: 0.4
 
 observations:
-  noise: {enabled: true, anchor_ori: 0.05, base_ang_vel: 0.2, joint_pos: 0.05, joint_vel: 0.2, anchor_pos: 0.0, base_lin_vel: 0.0}
+  noise:                         # evaluator practice: q noise <=0.018 rad, gyro/dq 4x; here ~3x practice
+    enabled: true
+    anchor_ori: 0.06
+    base_ang_vel: 0.25
+    joint_pos: 0.05
+    joint_vel: 0.25
+    anchor_pos: 0.0
+    base_lin_vel: 0.0
 
 rewards:
   joint_pos_exp:   {weight: 3.0, std: 0.15}
@@ -37,17 +47,22 @@ rewards:
   action_rate_l2:         {weight: -0.05}
 
 sampling:
-  joint_position_range: 0.05
-  pose_range: {x: 0.02, y: 0.02, z: 0.01, roll: 0.05, pitch: 0.05, yaw: 3.14}
+  joint_position_range: 0.08     # wider start jitter (recover from imperfect starts)
+  pose_range: {x: 0.02, y: 0.02, z: 0.01, roll: 0.08, pitch: 0.08, yaw: 3.14}
 
-domain_randomization:            # wider than practice (fric .65-.9, gain .87-1, mass 1-1.08, push <=.22, noise <=.018) and than the held-out suite
-  ramp_iterations: 800
-  friction:         {enabled: true, range: [0.3, 1.1]}
-  kp_scale:         {enabled: true, range: [0.7, 1.1]}
-  kd_scale:         {enabled: true, range: [0.7, 1.1]}
-  link_mass_scale:  {enabled: true, range: [0.9, 1.25]}
-  torso_com_m:      {enabled: true, range: [-0.05, 0.05]}
-  encoder_bias_rad: {enabled: true, range: [-0.02, 0.02]}
-  joint_frictionloss: {enabled: true, range: [0.0, 0.3]}
-  joint_damping:    {enabled: true, range: [0.0, 0.08]}
-  push:             {enabled: true, interval_s: [1.5, 3.0], lin_vel: 0.5, ang_vel: 0.0}
+domain_randomization:            # practice: fric .65-.9, gain .87-1, mass 1-1.08, push <=.22, noise <=.018 | held-out: fric .4-1, gain .75-1.05, mass .95-1.2, push <=.4
+  ramp_iterations: 1000          # nominal -> full over the first 1000 iterations
+  friction:            {enabled: true, range: [0.25, 1.25]}
+  kp_scale:            {enabled: true, range: [0.65, 1.15]}
+  kd_scale:            {enabled: true, range: [0.6, 1.3]}
+  effort_scale:        {enabled: true, range: [0.8, 1.1]}       # weaker / stronger motors
+  link_mass_scale:     {enabled: true, range: [0.85, 1.3]}
+  torso_payload_kg:    {enabled: true, range: [-1.0, 3.0]}
+  wrist_mass_kg:       {enabled: true, range: [0.0, 0.3]}
+  torso_com_m:         {enabled: true, range: [-0.06, 0.06]}
+  encoder_bias_rad:    {enabled: true, range: [-0.03, 0.03]}
+  joint_frictionloss:  {enabled: true, range: [0.0, 0.4]}
+  joint_damping:       {enabled: true, range: [0.0, 0.1]}
+  joint_armature_scale: {enabled: true, range: [0.8, 1.25]}
+  push:                {enabled: true, interval_s: [1.0, 2.5], lin_vel: 0.6, ang_vel: 0.3}
+  floor_bumps_m:       {enabled: true, range: [0.0, 0.025], spawn_height: 0.01}   # committee-style 7x7 box bumps (practice B: up to 1.6 cm)

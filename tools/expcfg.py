@@ -267,6 +267,14 @@ def apply_to_mjlab(cfg: dict, env, agent):
         add("jfric", dr.joint_friction, "reset", {"ranges": (0.0, 0.0)}, {"ranges": tuple(D["joint_frictionloss"]["range"]), "asset_cfg": robot()})
     if D["joint_damping"]["enabled"]:
         add("jdamp", dr.joint_damping, "reset", {"ranges": (0.0, 0.0)}, {"ranges": tuple(D["joint_damping"]["range"]), "asset_cfg": robot()})
+    if D["floor_bumps_m"]["enabled"]:
+        from tools import exp_terrain
+        fb = D["floor_bumps_m"]
+        env.scene.terrain = exp_terrain.terrain_cfg(float(fb["spawn_height"]))
+        hh = exp_terrain.HALF_HEIGHT; lo_, hi_ = fb["range"]
+        add("floor_bumps", dr.geom_pos, "reset", {"ranges": (-hh, -hh)},
+            {"ranges": (-hh + lo_, -hh + hi_), "axes": [2], "operation": "abs",
+             "asset_cfg": SceneEntityCfg("terrain", geom_names=(r"bump_.*",))})
     if D["joint_armature_scale"]["enabled"]:
         add("jarm", dr.joint_armature, "reset", {"ranges": (1.0, 1.0)},
             {"ranges": tuple(D["joint_armature_scale"]["range"]), "operation": "scale", "asset_cfg": robot()})

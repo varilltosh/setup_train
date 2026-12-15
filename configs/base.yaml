@@ -131,5 +131,6 @@ domain_randomization:
   joint_frictionloss: {enabled: false, range: [0.0, 0.4]}
   joint_damping:    {enabled: false, range: [0.0, 0.1]}
   joint_armature_scale: {enabled: false, range: [0.8, 1.25]}
+  floor_bumps_m:    {enabled: false, range: [0.0, 0.025], spawn_height: 0.01}  # committee-style 7x7 box bumps under the robot, top height per box per episode
   push:             {enabled: true, interval_s: [1.0, 3.0], lin_vel: 0.5, ang_vel: 0.0}   # uniform +/- ; stage-1 default
   # NOT supported in training (documented, use committee_sim): gravity tilt, per-episode physics dt
